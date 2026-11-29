@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { FiBell, FiChevronDown, FiSettings } from "react-icons/fi";
 import { LuLayoutGrid } from "react-icons/lu";
@@ -40,11 +41,15 @@ export default function DashboardSidebar({
   onDashboard,
   onOpen,
   currentPanel,
+  defaultExpanded,
 }: {
   onDashboard: () => void;
   onOpen: (panel: SidebarPanel) => void;
   currentPanel: SidebarPanel | "services" | null;
+  defaultExpanded?: boolean;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const compactScreen = useSyncExternalStore(
     subscribeToScreen,
     () => window.matchMedia(compactQuery).matches,
@@ -52,7 +57,7 @@ export default function DashboardSidebar({
   );
   const [preference, setPreference] = useState<boolean>();
   const [openSection, setOpenSection] = useState<ResourceSection | null>(null);
-  const expanded = preference ?? !compactScreen;
+  const expanded = preference ?? defaultExpanded ?? !compactScreen;
 
   return (
     <div
@@ -132,6 +137,10 @@ export default function DashboardSidebar({
                       expanded ? `sidebar-menu-${section}` : undefined
                     }
                     onClick={() => {
+                      if (section === "workloads" && pathname !== "/EC2-lite") {
+                        router.push("/EC2-lite");
+                        return;
+                      }
                       if (!expanded) {
                         onOpen(section);
                         return;
@@ -169,7 +178,13 @@ export default function DashboardSidebar({
                           aria-current={
                             currentPanel === item.panel || undefined
                           }
-                          onClick={() => onOpen(item.panel)}
+                          onClick={() => {
+                            if (item.panel === "workloads") {
+                              router.push("/EC2-lite/workloads");
+                              return;
+                            }
+                            onOpen(item.panel);
+                          }}
                         >
                           {item.label}
                         </button>
