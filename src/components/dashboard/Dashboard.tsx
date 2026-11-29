@@ -834,7 +834,7 @@ export default function Dashboard({
                 required
                 autoFocus
                 maxLength={100}
-                pattern="[A-Za-z0-9 _.-]+"
+                pattern="[A-Za-z0-9 _.\-]+"
                 placeholder={create === "vpcs" ? "vpc-lab" : "web-01"}
               />
             </label>
