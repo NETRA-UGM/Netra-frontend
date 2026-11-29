@@ -13,7 +13,6 @@
 .ec2-powershell-titlebar > div { display: flex; align-items: center; gap: 9px; }
 .ec2-powershell-titlebar h2 { font-size: 15px; font-weight: 500; }
 .ec2-powershell-titlebar svg { width: 15px; height: 15px; flex: none; }
-.ec2-powershell-preview { padding: 0 6px; border: 1px solid #555; border-radius: 3px; color: #ccc; font-size: 11px; }
 .ec2-powershell-titlebar button { display: flex; align-items: center; gap: 6px; border-radius: 3px; padding: 3px 6px; color: #eee; font-size: 12px; }
 .ec2-powershell-titlebar button:hover { background: #292929; }
 .ec2-powershell-viewport { flex: 1; min-height: 160px; overflow: auto; overscroll-behavior: contain; padding: 18px 20px; scrollbar-color: #777 #000; }
