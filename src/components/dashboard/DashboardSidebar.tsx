@@ -1,10 +1,12 @@
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { FiBell, FiChevronDown } from "react-icons/fi";
 import { LuLayoutGrid } from "react-icons/lu";
 import { RiMenuFoldLine, RiMenuUnfoldLine } from "react-icons/ri";
 import { networkMenu, type NetworkInventoryPanel } from "@/lib/dashboard";
+import { useSidebarPreference } from "./useSidebarPreference";
 
 type ResourceSection = "network" | "workloads";
 type SidebarPanel =
@@ -55,8 +57,8 @@ export default function DashboardSidebar({
     () => window.matchMedia(compactQuery).matches,
     () => false,
   );
-  const [preference, setPreference] = useState<boolean>();
-  const [openSection, setOpenSection] = useState<ResourceSection | null>(null);
+  const [preference, setPreference] = useSidebarPreference();
+  const [openSection, setOpenSection] = useState<ResourceSection | null>(() => currentPanel === "network" || networkMenu.some((item) => item.panel === currentPanel) ? "network" : currentPanel === "workloads" ? "workloads" : null);
   const expanded = preference ?? defaultExpanded ?? !compactScreen;
 
   return (
@@ -66,10 +68,11 @@ export default function DashboardSidebar({
       data-animate={preference !== undefined}
     >
       <aside className="console-sidebar">
-        <a
+        <Link
           className="console-brand"
           href="/dashboard"
           aria-label="NETRA dashboard"
+          onClick={() => setPreference(expanded)}
         >
           <span className="console-mark">
             <Image
@@ -86,7 +89,7 @@ export default function DashboardSidebar({
             />
           </span>
           <strong className="sidebar-wordmark">NETRA</strong>
-        </a>
+        </Link>
         <nav
           className="sidebar-nav"
           id="dashboard-sidebar-nav"
@@ -99,7 +102,7 @@ export default function DashboardSidebar({
           <button
             type="button"
             className="side-button sidebar-dashboard"
-            onClick={onDashboard}
+            onClick={() => { setPreference(expanded); onDashboard(); }}
             title="Dashboard"
             aria-label="Dashboard"
             aria-current={currentPanel === null ? "page" : undefined}
@@ -137,6 +140,7 @@ export default function DashboardSidebar({
                       expanded ? `sidebar-menu-${section}` : undefined
                     }
                     onClick={() => {
+                      setPreference(expanded);
                       if (section === "network" && pathname !== "/VPC-lite") {
                         router.push("/VPC-lite");
                         return;
@@ -183,6 +187,7 @@ export default function DashboardSidebar({
                             currentPanel === item.panel || undefined
                           }
                           onClick={() => {
+                            setPreference(expanded);
                             if (item.panel === "workloads") {
                               router.push("/EC2-lite/workloads");
                               return;
@@ -203,7 +208,7 @@ export default function DashboardSidebar({
           <button
             type="button"
             className="side-button sidebar-notifications"
-            onClick={() => onOpen("incidents")}
+            onClick={() => { setPreference(expanded); onOpen("incidents"); }}
             title="Notifications"
             aria-label="Notifications"
             data-current={currentPanel === "incidents"}

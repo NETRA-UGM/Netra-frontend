@@ -15,7 +15,6 @@ import {
   FiBell,
   FiLogOut,
   FiSearch,
-  FiChevronDown,
   FiPlus,
   FiMoreVertical,
   FiArrowRight,
@@ -31,6 +30,7 @@ import {
   FiCheckCircle,
 } from "react-icons/fi";
 import DashboardSidebar from "./DashboardSidebar";
+import AccountDropdown from "./AccountDropdown";
 import NetworkInventory from "./NetworkInventory";
 import { LuGripVertical, LuMoveUpRight } from "react-icons/lu";
 import {
@@ -486,16 +486,7 @@ export default function Dashboard({
               <FiBell />
               {!!openIssues?.length && <i />}
             </button>
-            <button
-              className="account-button"
-              onClick={() => setPanel("settings")}
-            >
-              <span className="console-avatar">
-                {username.slice(0, 1).toUpperCase()}
-              </span>
-              <span>{username}</span>
-              <FiChevronDown />
-            </button>
+            <AccountDropdown username={username} onControlPanel={() => { close(); window.scrollTo({ top: 0, behavior: "smooth" }); }} onViewProfile={() => setPanel("settings")} />
           </div>
         </header>
         <div className="console-content">

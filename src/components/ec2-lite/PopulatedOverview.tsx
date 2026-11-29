@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   FiBox,
@@ -31,6 +32,7 @@ export default function PopulatedOverview({
   loading: boolean;
   reload: () => Promise<void>;
 }) {
+  const router = useRouter();
   const [showInfo, setShowInfo] = useState(true);
   const workloadActions = useWorkloadActions(data, reload);
   const running = data.workloads.filter(
@@ -254,8 +256,14 @@ export default function PopulatedOverview({
                 return (
                   <tr
                     key={row.id}
+                    tabIndex={0}
+                    aria-label={`View workload ${row.name}`}
+                    onClick={(event) => { if (!(event.target as Element).closest("a,button,input")) router.push(`/EC2-lite/workloads/${encodeURIComponent(row.id)}`); }}
                     onContextMenu={(event) => workloadActions.openMenu(event, row.id)}
-                    onKeyDown={(event) => workloadActions.onRowKeyDown(event, row.id)}
+                    onKeyDown={(event) => {
+                      workloadActions.onRowKeyDown(event, row.id);
+                      if (!event.defaultPrevented && event.target === event.currentTarget && ["Enter", " "].includes(event.key)) { event.preventDefault(); router.push(`/EC2-lite/workloads/${encodeURIComponent(row.id)}`); }
+                    }}
                   >
                     <td>
                       <FiServer />

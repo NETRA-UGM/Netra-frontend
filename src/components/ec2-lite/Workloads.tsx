@@ -122,11 +122,19 @@ export default function Workloads({
       <tr
         key={row.id}
         data-selected={selectedIds.has(row.id)}
+        tabIndex={0}
+        aria-label={`View workload ${row.name}`}
+        onClick={(event) => {
+          if (!(event.target as Element).closest("a,button,input")) router.push(`/EC2-lite/workloads/${encodeURIComponent(row.id)}`);
+        }}
         onContextMenu={(event) => {
           if (!selectedIds.has(row.id)) setSelected([row.id]);
           workloadActions.openMenu(event, row.id);
         }}
-        onKeyDown={(event) => workloadActions.onRowKeyDown(event, row.id)}
+        onKeyDown={(event) => {
+          workloadActions.onRowKeyDown(event, row.id);
+          if (!event.defaultPrevented && event.target === event.currentTarget && ["Enter", " "].includes(event.key)) { event.preventDefault(); router.push(`/EC2-lite/workloads/${encodeURIComponent(row.id)}`); }
+        }}
       >
         <td>
           <input
