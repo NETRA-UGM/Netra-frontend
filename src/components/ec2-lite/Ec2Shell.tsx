@@ -1,30 +1,42 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { FiBell, FiChevronDown, FiSearch } from "react-icons/fi";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
+import { networkMenu } from "@/lib/dashboard";
 
 export default function Ec2Shell({
   username,
+  service = "EC2-lite",
   children,
 }: {
   username: string;
+  service?: "EC2-lite" | "VPC-lite";
   children: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [search, setSearch] = useState("");
+  const isVpc = service === "VPC-lite";
+  const currentPanel = isVpc
+    ? networkMenu.find((item) => pathname === `/VPC-lite/${item.panel}` || pathname.startsWith(`/VPC-lite/${item.panel}/`))?.panel ?? "network"
+    : "workloads";
   return (
-    <div className="netra-console ec2-console">
+    <div className={`netra-console ${isVpc ? "vpc-console" : "ec2-console"}`}>
       <DashboardSidebar
         defaultExpanded={false}
-        currentPanel="workloads"
+        currentPanel={currentPanel}
         onDashboard={() => router.push("/dashboard")}
         onOpen={(panel) =>
           router.push(
             panel === "workloads"
               ? "/EC2-lite/workloads"
-              : `/dashboard?panel=${panel}`,
+              : panel === "network"
+                ? "/VPC-lite"
+                : networkMenu.some((item) => item.panel === panel)
+                  ? `/VPC-lite/${panel}`
+                  : `/dashboard?panel=${panel}`,
           )
         }
       />
@@ -35,12 +47,12 @@ export default function Ec2Shell({
             onSubmit={(event) => {
               event.preventDefault();
               router.push(
-                `/EC2-lite/workloads?q=${encodeURIComponent(search)}`,
+                `${isVpc ? "/VPC-lite/vpcs?" : "/EC2-lite/workloads?"}q=${encodeURIComponent(search)}`,
               );
             }}
           >
             <input
-              aria-label="Search workloads"
+              aria-label={isVpc ? "Search VPCs" : "Search workloads"}
               placeholder="Search here"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -69,7 +81,7 @@ export default function Ec2Shell({
             </button>
           </div>
         </header>
-        <div className="ec2-content">{children}</div>
+        <div className={isVpc ? "vpc-content" : "ec2-content"}>{children}</div>
       </main>
     </div>
   );
