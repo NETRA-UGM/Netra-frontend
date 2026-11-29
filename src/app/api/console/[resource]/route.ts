@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { backendEndpoint, sessionCookie } from "@/lib/backend";
+import { backendEndpoint, sameOrigin, sessionCookie } from "@/lib/backend";
 import type { DashboardData, Resource } from "@/lib/dashboard";
 
 const fields = {
@@ -64,7 +64,7 @@ async function proxy(
 
   let body: string | undefined;
   if (creating) {
-    if (request.headers.get("origin") !== new URL(request.url).origin) {
+    if (!sameOrigin(request)) {
       return reply({ error: "Permintaan tidak diizinkan." }, 403);
     }
     try {
