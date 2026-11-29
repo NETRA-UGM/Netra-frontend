@@ -187,8 +187,13 @@
   pointer-events: none;
 }
 
-.side-button:not([data-current="true"]):hover .sidebar-item-icon,
-.side-button:not([data-current="true"]):focus-visible .sidebar-item-icon,
+.sidebar-frame[data-expanded="true"] .side-button:not([data-current="true"]):hover::before,
+.sidebar-frame[data-expanded="true"] .side-button:not([data-current="true"]):focus-visible::before {
+  background-color: rgb(255 255 255 / 10%);
+}
+
+.sidebar-frame[data-expanded="false"] .side-button:not([data-current="true"]):hover .sidebar-item-icon,
+.sidebar-frame[data-expanded="false"] .side-button:not([data-current="true"]):focus-visible .sidebar-item-icon,
 .sidebar-toggle:hover {
   background-color: rgb(255 255 255 / 10%);
 }

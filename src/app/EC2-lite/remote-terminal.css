@@ -1,0 +1,47 @@
+.ec2-console tr[aria-label^="View workload"] { cursor: pointer; }
+.ec2-console tr[aria-label^="View workload"]:hover { background: #f7fbff; }
+.ec2-console tr[aria-label^="View workload"]:focus-visible { outline: 2px solid #0972d3; outline-offset: -2px; }
+.ec2-remote-page { display: flex; flex-direction: column; min-width: 0; height: calc(100dvh - 112px); min-height: 640px; }
+.ec2-remote-page .ec2-heading { align-items: flex-start; }
+.ec2-remote-page .ec2-heading > div { min-width: 0; }
+.ec2-remote-page .ec2-heading p { overflow-wrap: anywhere; }
+.ec2-remote-page .ec2-breadcrumb { flex-wrap: wrap; }
+.ec2-remote-message { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 20px; padding: 30px; border: 1px solid #d5dce4; border-radius: 6px; color: #5f6b7a; }
+.ec2-remote-message h2 { color: #0f141a; font-size: 18px; }
+.ec2-powershell { --ps-background: #000; --ps-text: #eee; --ps-command: #ffff00; display: flex; flex: 1; flex-direction: column; min-height: 480px; overflow: hidden; border: 1px solid #333; border-radius: 6px; background: var(--ps-background); color: var(--ps-text); font: 400 17px/1.6 Consolas, "Cascadia Mono", "Lucida Console", monospace; }
+.ec2-powershell-titlebar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #333; background: #111; font: 400 13px/20px Inter, sans-serif; }
+.ec2-powershell-titlebar > div { display: flex; align-items: center; gap: 9px; }
+.ec2-powershell-titlebar h2 { font-size: 15px; font-weight: 500; }
+.ec2-powershell-titlebar svg { width: 15px; height: 15px; flex: none; }
+.ec2-powershell-preview { padding: 0 6px; border: 1px solid #555; border-radius: 3px; color: #ccc; font-size: 11px; }
+.ec2-powershell-titlebar button { display: flex; align-items: center; gap: 6px; border-radius: 3px; padding: 3px 6px; color: #eee; font-size: 12px; }
+.ec2-powershell-titlebar button:hover { background: #292929; }
+.ec2-powershell-viewport { flex: 1; min-height: 160px; overflow: auto; overscroll-behavior: contain; padding: 18px 20px; scrollbar-color: #777 #000; }
+.ec2-powershell-output { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ec2-powershell .terminal-muted { color: #bdbdbd; }
+.ec2-powershell .terminal-accent, .ec2-powershell .terminal-command { color: var(--ps-command); }
+.ec2-powershell .terminal-prompt { color: var(--ps-text); }
+.ec2-powershell .terminal-error { color: #ff9292; }
+.ec2-powershell-command { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+.ec2-powershell-command > span { overflow-wrap: anywhere; }
+.ec2-powershell-command input { flex: 1 1 160px; min-width: 0; width: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; color: var(--ps-command); caret-color: #fff; font: inherit; line-height: inherit; }
+.ec2-powershell-command input::placeholder { color: #999; }
+.ec2-powershell-command button { display: flex; align-items: center; gap: 5px; flex: none; padding: 2px 7px; border: 1px solid #666; border-radius: 3px; color: #eee; font: 400 12px/18px Inter, sans-serif; }
+.ec2-powershell-command button svg { width: 12px; height: 12px; }
+.ec2-powershell-command button:hover:not(:disabled) { background: #292929; }
+.ec2-powershell-suggestions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 7px; padding: 9px 16px; border-top: 1px solid #333; color: #bdbdbd; font-size: 12px; }
+.ec2-powershell-suggestions button { padding: 2px 6px; border: 1px solid #666; border-radius: 3px; color: #eee; font: inherit; }
+.ec2-powershell-suggestions button:hover:not(:disabled) { background: #292929; }
+.ec2-powershell-footer { flex: none; padding: 6px 16px; background: #111; color: #bdbdbd; font: 400 11px/16px Inter, sans-serif; }
+.netra-console .ec2-powershell button:disabled { opacity: .45; cursor: default; }
+.netra-console .ec2-powershell button:focus-visible { outline: 1px solid #fff; outline-offset: 2px; box-shadow: none; }
+.netra-console .ec2-powershell-command input:focus-visible { outline: 1px solid #999; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .ec2-remote-page .ec2-heading { flex-wrap: wrap; gap: 14px; }
+  .ec2-powershell { min-height: 420px; font-size: 16px; }
+  .ec2-powershell-viewport { padding: 14px 12px; }
+  .ec2-powershell-titlebar { padding: 9px 12px; }
+  .ec2-powershell-suggestions { padding: 8px 12px; }
+  .ec2-powershell-footer { padding-inline: 12px; }
+  .ec2-powershell-command input { flex-basis: 120px; font-size: 16px; }
+}

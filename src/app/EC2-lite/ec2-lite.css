@@ -1209,6 +1209,9 @@
   position: fixed;
   z-index: 100;
   width: 175px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   padding: 16px;
   display: flex;
   flex-direction: column;

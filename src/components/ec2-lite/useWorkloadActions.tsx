@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { FiX } from "react-icons/fi";
@@ -9,8 +9,9 @@ import type { Ec2Data } from "./useEc2Resources";
 import { nameError } from "@/lib/network-contract";
 
 type Action = "rename" | "attach" | "detach" | "delete";
+type MenuAction = Action | "remote";
 type Menu = { id: string; x: number; y: number; trigger: HTMLElement | null };
-const labels: Record<Action, string> = { rename: "Rename", attach: "Attach", detach: "Detach", delete: "Delete" };
+const labels: Record<MenuAction, string> = { rename: "Rename", attach: "Attach", detach: "Detach", remote: "Remote", delete: "Delete" };
 
 export function useWorkloadActions(
   data: Ec2Data,
@@ -19,6 +20,7 @@ export function useWorkloadActions(
 ) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [action, setAction] = useState<{ kind: Action; workload: Workload } | null>(null);
+  const router = useRouter();
   const [message, setMessage] = useState("");
   const workload = data.workloads.find((row) => row.id === menu?.id);
 
@@ -61,7 +63,8 @@ export function useWorkloadActions(
             workload={workload}
             onClose={closeMenu}
             onAction={(kind) => {
-              setAction({ kind, workload });
+              if (kind === "remote") router.push(`/EC2-lite/workloads/${encodeURIComponent(workload.id)}/remote`);
+              else setAction({ kind, workload });
               setMenu(null);
             }}
           />,
@@ -96,10 +99,17 @@ function ContextMenu({ menu, workload, onClose, onAction }: {
   menu: Menu;
   workload: Workload;
   onClose: (restoreFocus?: boolean) => void;
-  onAction: (action: Action) => void;
+  onAction: (action: MenuAction) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const attached = !!workload.subnet_id;
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const bounds = node.getBoundingClientRect();
+    node.style.left = `${Math.max(8, Math.min(menu.x, window.innerWidth - bounds.width - 8))}px`;
+    node.style.top = `${Math.max(8, Math.min(menu.y, window.innerHeight - bounds.height - 8))}px`;
+  }, [menu]);
   useEffect(() => {
     const node = ref.current;
     node?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
@@ -140,7 +150,7 @@ function ContextMenu({ menu, workload, onClose, onAction }: {
         }
       }}
     >
-      {(["rename", "attach", "detach", "delete"] as const).map((kind) => (
+      {(["rename", "attach", "detach", "remote", "delete"] as const).map((kind) => (
         <button
           key={kind}
           type="button"

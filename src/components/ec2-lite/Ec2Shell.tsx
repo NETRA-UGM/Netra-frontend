@@ -2,8 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { FiBell, FiChevronDown, FiSearch } from "react-icons/fi";
+import { FiBell, FiSearch } from "react-icons/fi";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
+import AccountDropdown from "@/components/dashboard/AccountDropdown";
 import { networkMenu } from "@/lib/dashboard";
 
 export default function Ec2Shell({
@@ -69,16 +70,7 @@ export default function Ec2Shell({
             >
               <FiBell />
             </button>
-            <button
-              className="account-button"
-              onClick={() => router.push("/dashboard?panel=settings")}
-            >
-              <span className="console-avatar">
-                {username.slice(0, 1).toUpperCase()}
-              </span>
-              <span>{username}</span>
-              <FiChevronDown />
-            </button>
+            <AccountDropdown username={username} />
           </div>
         </header>
         <div className={isVpc ? "vpc-content" : "ec2-content"}>{children}</div>
