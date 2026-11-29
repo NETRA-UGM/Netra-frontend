@@ -59,7 +59,7 @@ const panelTitles = {
   incidents: "AI Troubleshooter · Incidents",
   settings: "Pengaturan akun",
 };
-type Panel = keyof typeof panelTitles | NetworkInventoryPanel | null;
+export type Panel = keyof typeof panelTitles | NetworkInventoryPanel | null;
 function Widget({
   title,
   info,
@@ -115,7 +115,13 @@ function Empty({ children }: { children: ReactNode }) {
   return <div className="console-empty">{children}</div>;
 }
 
-export default function Dashboard({ username }: { username: string }) {
+export default function Dashboard({
+  username,
+  initialPanel = null,
+}: {
+  username: string;
+  initialPanel?: Panel;
+}) {
   const router = useRouter();
   const [data, setData] = useState<DashboardData>(empty);
   const [loading, setLoading] = useState(true);
@@ -123,7 +129,7 @@ export default function Dashboard({ username }: { username: string }) {
   const [updated, setUpdated] = useState("");
   const [updatedAt, setUpdatedAt] = useState(0);
   const [query, setQuery] = useState("");
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(initialPanel);
   const inventory = networkMenu.find((item) => item.panel === panel);
   const [create, setCreate] = useState<"vpcs" | "workloads" | null>(null);
   const [pending, setPending] = useState(false);

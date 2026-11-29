@@ -1,0 +1,234 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { FiX } from "react-icons/fi";
+import type { Workload } from "@/lib/dashboard";
+import type { Ec2Data } from "./useEc2Resources";
+
+type Action = "attach" | "detach" | "delete";
+type Menu = { id: string; x: number; y: number; trigger: HTMLElement | null };
+const labels: Record<Action, string> = { attach: "Attach", detach: "Detach", delete: "Delete" };
+
+export function useWorkloadActions(
+  data: Ec2Data,
+  reload: () => Promise<void>,
+  onDeleted?: (id: string) => void,
+) {
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [action, setAction] = useState<{ kind: Action; workload: Workload } | null>(null);
+  const [message, setMessage] = useState("");
+  const workload = data.workloads.find((row) => row.id === menu?.id);
+
+  function openMenu(event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, id: string) {
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const atPointer = "clientX" in event && event.type === "contextmenu" && (event.clientX || event.clientY);
+    const trigger = event.target instanceof Element ? event.target.closest<HTMLElement>("button, input, a[href]") : null;
+    setMessage("");
+    setMenu({
+      id,
+      x: atPointer && "clientX" in event ? event.clientX : bounds.right - 175,
+      y: atPointer && "clientY" in event ? event.clientY : bounds.bottom + 4,
+      trigger: trigger ?? event.currentTarget.querySelector<HTMLElement>("button, a[href]"),
+    });
+  }
+  function onRowKeyDown(event: KeyboardEvent<HTMLElement>, id: string) {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openMenu(event, id);
+  }
+  function closeMenu(restoreFocus = false) {
+    if (restoreFocus) menu?.trigger?.focus();
+    setMenu(null);
+  }
+
+  return {
+    openMenu,
+    onRowKeyDown,
+    deleteWorkload: (workload: Workload) => {
+      setMessage("");
+      setAction({ kind: "delete", workload });
+      setMenu(null);
+    },
+    menuId: workload?.id,
+    actions: (
+      <>
+        {menu && workload && createPortal(
+          <ContextMenu
+            key={`${menu.id}:${menu.x}:${menu.y}`}
+            menu={menu}
+            workload={workload}
+            onClose={closeMenu}
+            onAction={(kind) => {
+              setAction({ kind, workload });
+              setMenu(null);
+            }}
+          />,
+          document.body,
+        )}
+        {action && (
+          <ActionDialog
+            action={action.kind}
+            workload={action.workload}
+            data={data}
+            onClose={() => setAction(null)}
+            onSuccess={() => {
+              setMessage(`${labels[action.kind]} completed for ${action.workload.name}.`);
+              setAction(null);
+              if (action.kind === "delete") onDeleted?.(action.workload.id);
+              void reload();
+            }}
+          />
+        )}
+        {message && (
+          <div className="ec2-action-feedback" role="status">
+            {message}
+            <button className="icon-button" aria-label="Dismiss action message" onClick={() => setMessage("")}><FiX /></button>
+          </div>
+        )}
+      </>
+    ),
+  };
+}
+
+function ContextMenu({ menu, workload, onClose, onAction }: {
+  menu: Menu;
+  workload: Workload;
+  onClose: (restoreFocus?: boolean) => void;
+  onAction: (action: Action) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const attached = !!workload.subnet_id;
+  useEffect(() => {
+    const node = ref.current;
+    node?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    function outside(event: PointerEvent) {
+      if (!node?.contains(event.target as Node)) onClose();
+    }
+    function dismiss() { onClose(); }
+    function scroll(event: Event) {
+      if (!node?.contains(event.target as Node)) onClose();
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [onClose]);
+  return (
+    <div
+      ref={ref}
+      className="ec2-workload-menu"
+      role="menu"
+      aria-label={`Actions for ${workload.name}`}
+      style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 183)), top: Math.max(8, Math.min(menu.y, window.innerHeight - 152)) }}
+      onContextMenu={(event) => event.preventDefault()}
+      onKeyDown={(event) => {
+        const items = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+        const current = items.indexOf(document.activeElement as HTMLButtonElement);
+        if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+          event.preventDefault();
+          const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+          items[next]?.focus();
+        } else if (event.key === "Escape" || event.key === "Tab") {
+          event.preventDefault();
+          onClose(true);
+        }
+      }}
+    >
+      {(["attach", "detach", "delete"] as const).map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          role="menuitem"
+          disabled={kind === "attach" ? attached : kind === "detach" ? !attached : false}
+          title={kind === "attach" && attached ? "Detach this workload before attaching it to another subnet" : kind === "detach" && !attached ? "This workload is already detached" : undefined}
+          onClick={() => onAction(kind)}
+        >{labels[kind]}</button>
+      ))}
+    </div>
+  );
+}
+
+function ActionDialog({ action, workload, data, onClose, onSuccess }: {
+  action: Action;
+  workload: Workload;
+  data: Ec2Data;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const router = useRouter();
+  const ref = useRef<HTMLDialogElement>(null);
+  const inFlight = useRef(false);
+  const [subnet, setSubnet] = useState("");
+  const [ip, setIp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { ref.current?.showModal(); }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className="console-dialog ec2-action-dialog"
+      aria-labelledby="workload-action-title"
+      aria-describedby="workload-action-description"
+      onCancel={(event) => { event.preventDefault(); if (!inFlight.current) onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget && !inFlight.current) onClose(); }}
+    >
+      <div className="dialog-heading">
+        <h2 id="workload-action-title">{labels[action]} workload</h2>
+        <button className="icon-button" aria-label="Close workload action" disabled={busy} onClick={onClose}><FiX /></button>
+      </div>
+      <form onSubmit={async (event) => {
+        event.preventDefault();
+        if (inFlight.current) return;
+        inFlight.current = true;
+        setBusy(true);
+        setError("");
+        try {
+          const response = await fetch(`/api/console/workloads/${encodeURIComponent(workload.id)}${action === "delete" ? "" : `/${action}`}`, {
+            method: action === "delete" ? "DELETE" : "POST",
+            headers: { "Content-Type": "application/json" },
+            ...(action === "attach" ? { body: JSON.stringify({ subnet_id: subnet, ...(ip.trim() ? { ip: ip.trim() } : {}) }) } : {}),
+          });
+          if (response.status === 401) { router.replace("/login"); return; }
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Aksi belum dapat diselesaikan. Coba lagi.");
+          onSuccess();
+        } catch (cause) {
+          setError(cause instanceof Error && cause.message !== "Failed to fetch" ? cause.message : "Koneksi terputus. Perbarui daftar workload sebelum mencoba lagi.");
+        } finally {
+          inFlight.current = false;
+          setBusy(false);
+        }
+      }}>
+        <div className="dialog-body">
+          <p id="workload-action-description">
+            {action === "attach" ? <>Connect <strong>{workload.name}</strong> to a subnet in your VPC.</> : action === "detach" ? <>Disconnect <strong>{workload.name}</strong> from its subnet. Its network connection will be removed.</> : <>Permanently delete <strong>{workload.name}</strong>? This action cannot be undone.</>}
+          </p>
+          {action === "attach" && (
+            <fieldset disabled={busy} className="ec2-attach-fields">
+              <label htmlFor="workload-attach-subnet">Subnet <span aria-hidden="true">*</span></label>
+              <select id="workload-attach-subnet" value={subnet} required onChange={(event) => setSubnet(event.target.value)}>
+                <option value="">Select a subnet</option>
+                {data.subnets.map((row) => <option key={row.id} value={row.id}>{data.vpcs.find((vpc) => vpc.id === row.vpc_id)?.name ?? "VPC"} / {row.name} ({row.cidr})</option>)}
+              </select>
+              {!data.subnets.length && <p className="ec2-field-error">Belum ada subnet. Buat subnet pada VPC terlebih dahulu.</p>}
+              <label htmlFor="workload-attach-ip">Private IPv4 address <span>(optional)</span></label>
+              <input id="workload-attach-ip" placeholder="e.g. 10.0.1.10" value={ip} onChange={(event) => setIp(event.target.value)} aria-describedby="workload-attach-ip-help" />
+              <p id="workload-attach-ip-help">Leave empty to let NETRA assign an IP address.</p>
+            </fieldset>
+          )}
+          {error && <p className="ec2-field-error" role="alert">{error}</p>}
+        </div>
+        <div className="dialog-actions">
+          <button type="button" className="ec2-button" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="submit" className={`ec2-button ${action === "delete" ? "danger" : "orange"}`} disabled={busy || (action === "attach" && !data.subnets.length)}>{busy ? "Processing…" : `${labels[action]} workload`}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

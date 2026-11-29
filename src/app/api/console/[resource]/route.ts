@@ -71,7 +71,7 @@ async function proxy(
       const payload = await request.json();
       if (
         typeof payload?.name !== "string" ||
-        !payload.name.trim() ||
+        !/^[A-Za-z0-9 _.-]{1,100}$/.test(payload.name.trim()) ||
         (resource === "vpcs" && typeof payload.cidr !== "string")
       ) {
         return reply({ error: "Data resource tidak valid." }, 400);
@@ -110,7 +110,13 @@ async function proxy(
       );
     }
     const data: unknown = await upstream.json();
-    if (creating) return reply(selectFields(data, ["name"]));
+    if (creating)
+      return reply(
+        selectFields(
+          data,
+          resource === "workloads" ? ["id", "name"] : ["name"],
+        ),
+      );
     if (!Array.isArray(data)) throw new Error("Data resource tidak valid.");
     return reply(
       data.map((item) => selectFields(item, fields[resource as Resource])),
