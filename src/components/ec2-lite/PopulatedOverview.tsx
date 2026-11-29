@@ -70,13 +70,13 @@ export default function PopulatedOverview({
       label: "VPCs",
       value: data.vpcs.length,
       Icon: FiShare2,
-      href: "/dashboard?panel=vpcs",
+      href: "/VPC-lite/vpcs",
     },
     {
       label: "Subnets",
       value: data.subnets.length,
       Icon: FiBox,
-      href: "/dashboard?panel=subnets",
+      href: "/VPC-lite/subnets",
     },
   ];
   const facts = [

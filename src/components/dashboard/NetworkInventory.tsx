@@ -15,6 +15,14 @@ function getInventory(
     data.subnets?.map((subnet) => [subnet.id, subnet.name]),
   );
   switch (panel) {
+    case "internet-gateways":
+      return {
+        columns: ["Gateway ID", "VPC", "Status"],
+        rows: data["internet-gateways"]?.map((gateway) => ({
+          id: gateway.id,
+          cells: [gateway.id, vpcs.get(gateway.vpc_id) ?? gateway.vpc_id, gateway.status],
+        })) ?? null,
+      };
     case "vpcs":
       return {
         columns: ["Name", "CIDR", "VPC ID"],
@@ -74,11 +82,13 @@ export default function NetworkInventory({
   panel,
   data,
   loading,
+  query = "",
   onCreateVpc,
 }: {
   panel: NetworkInventoryPanel;
   data: DashboardData;
   loading: boolean;
+  query?: string;
   onCreateVpc: () => void;
 }) {
   const inventory = getInventory(panel, data);
@@ -86,7 +96,11 @@ export default function NetworkInventory({
     return <p className="console-empty">Data untuk menu ini belum tersedia.</p>;
   }
 
-  const { columns, rows } = inventory;
+  const { columns } = inventory;
+  const rows =
+    inventory.rows?.filter((row) =>
+      row.cells.some((cell) => cell?.toLowerCase().includes(query.toLowerCase())),
+    ) ?? null;
   return (
     <>
       {panel === "vpcs" && (
@@ -128,7 +142,9 @@ export default function NetworkInventory({
       ) : (
         <p className="console-empty" role="status">
           {rows
-            ? "Belum ada resource."
+            ? query
+              ? "Tidak ada resource yang cocok."
+              : "Belum ada resource."
             : loading
               ? "Memuat data…"
               : "Data tidak dapat dimuat."}

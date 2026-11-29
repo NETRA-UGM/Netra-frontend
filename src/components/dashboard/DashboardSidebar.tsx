@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { FiBell, FiChevronDown, FiSettings } from "react-icons/fi";
+import { FiBell, FiChevronDown } from "react-icons/fi";
 import { LuLayoutGrid } from "react-icons/lu";
 import { RiMenuFoldLine, RiMenuUnfoldLine } from "react-icons/ri";
 import { networkMenu, type NetworkInventoryPanel } from "@/lib/dashboard";
@@ -137,6 +137,10 @@ export default function DashboardSidebar({
                       expanded ? `sidebar-menu-${section}` : undefined
                     }
                     onClick={() => {
+                      if (section === "network" && pathname !== "/VPC-lite") {
+                        router.push("/VPC-lite");
+                        return;
+                      }
                       if (section === "workloads" && pathname !== "/EC2-lite") {
                         router.push("/EC2-lite");
                         return;
@@ -167,7 +171,7 @@ export default function DashboardSidebar({
                   <div
                     className="sidebar-submenu"
                     id={`sidebar-menu-${section}`}
-                    data-open={sectionOpen}
+                    data-open={submenuOpen}
                     inert={!submenuOpen}
                   >
                     <div className="sidebar-submenu-items">
@@ -183,7 +187,7 @@ export default function DashboardSidebar({
                               router.push("/EC2-lite/workloads");
                               return;
                             }
-                            onOpen(item.panel);
+                            router.push(`/VPC-lite/${item.panel}`);
                           }}
                         >
                           {item.label}
@@ -209,20 +213,6 @@ export default function DashboardSidebar({
               <FiBell />
             </span>
             <span className="sidebar-label">Notifications</span>
-          </button>
-          <button
-            type="button"
-            className="side-button"
-            onClick={() => onOpen("settings")}
-            title="Settings"
-            aria-label="Settings"
-            data-current={currentPanel === "settings"}
-            aria-current={currentPanel === "settings" || undefined}
-          >
-            <span className="sidebar-item-icon" aria-hidden="true">
-              <FiSettings />
-            </span>
-            <span className="sidebar-label">Settings</span>
           </button>
         </nav>
         <button

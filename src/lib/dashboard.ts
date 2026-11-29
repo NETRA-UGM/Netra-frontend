@@ -56,8 +56,7 @@ export const networkMenu = [
   { panel: "vpcs", label: "Your VPCs" },
   { panel: "subnets", label: "Subnet" },
   { panel: "route-tables", label: "Route Tables" },
-  { panel: "nat-gateways", label: "Nat Gateways" },
-  { panel: "security-groups", label: "Security Groups" },
+  { panel: "internet-gateways", label: "Internet Gateways" },
   { panel: "nacls", label: "Network ACLs" },
 ] as const;
 export type NetworkInventoryPanel = (typeof networkMenu)[number]["panel"];

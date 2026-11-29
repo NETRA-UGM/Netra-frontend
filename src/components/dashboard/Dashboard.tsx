@@ -118,9 +118,11 @@ function Empty({ children }: { children: ReactNode }) {
 export default function Dashboard({
   username,
   initialPanel = null,
+  initialQuery = "",
 }: {
   username: string;
   initialPanel?: Panel;
+  initialQuery?: string;
 }) {
   const router = useRouter();
   const [data, setData] = useState<DashboardData>(empty);
@@ -128,7 +130,7 @@ export default function Dashboard({
   const [hasLoadError, setHasLoadError] = useState(false);
   const [updated, setUpdated] = useState("");
   const [updatedAt, setUpdatedAt] = useState(0);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [panel, setPanel] = useState<Panel>(initialPanel);
   const inventory = networkMenu.find((item) => item.panel === panel);
   const [create, setCreate] = useState<"vpcs" | "workloads" | null>(null);
@@ -184,6 +186,10 @@ export default function Dashboard({
     setFormError("");
   }
   function openCreate(resource: "vpcs" | "workloads") {
+    if (resource === "vpcs") {
+      router.push("/VPC-lite/create");
+      return;
+    }
     setPanel(null);
     setCreate(resource);
     setFormError("");
@@ -875,6 +881,7 @@ export default function Dashboard({
                 panel={inventory.panel}
                 data={data}
                 loading={loading}
+                query={query}
                 onCreateVpc={() => openCreate("vpcs")}
               />
             )}

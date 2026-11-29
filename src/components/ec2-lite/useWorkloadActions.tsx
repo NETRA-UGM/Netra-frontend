@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { FiX } from "react-icons/fi";
 import type { Workload } from "@/lib/dashboard";
 import type { Ec2Data } from "./useEc2Resources";
+import { nameError } from "@/lib/network-contract";
 
-type Action = "attach" | "detach" | "delete";
+type Action = "rename" | "attach" | "detach" | "delete";
 type Menu = { id: string; x: number; y: number; trigger: HTMLElement | null };
-const labels: Record<Action, string> = { attach: "Attach", detach: "Detach", delete: "Delete" };
+const labels: Record<Action, string> = { rename: "Rename", attach: "Attach", detach: "Detach", delete: "Delete" };
 
 export function useWorkloadActions(
   data: Ec2Data,
@@ -124,7 +125,7 @@ function ContextMenu({ menu, workload, onClose, onAction }: {
       className="ec2-workload-menu"
       role="menu"
       aria-label={`Actions for ${workload.name}`}
-      style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 183)), top: Math.max(8, Math.min(menu.y, window.innerHeight - 152)) }}
+      style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 183)), top: Math.max(8, Math.min(menu.y, window.innerHeight - 188)) }}
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         const items = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
@@ -139,7 +140,7 @@ function ContextMenu({ menu, workload, onClose, onAction }: {
         }
       }}
     >
-      {(["attach", "detach", "delete"] as const).map((kind) => (
+      {(["rename", "attach", "detach", "delete"] as const).map((kind) => (
         <button
           key={kind}
           type="button"
@@ -165,6 +166,7 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
   const inFlight = useRef(false);
   const [subnet, setSubnet] = useState("");
   const [ip, setIp] = useState("");
+  const [name, setName] = useState(workload.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { ref.current?.showModal(); }, []);
@@ -185,14 +187,16 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
       <form onSubmit={async (event) => {
         event.preventDefault();
         if (inFlight.current) return;
+        if (action === "rename" && nameError(name)) { setError(nameError(name)); return; }
         inFlight.current = true;
         setBusy(true);
         setError("");
         try {
-          const response = await fetch(`/api/console/workloads/${encodeURIComponent(workload.id)}${action === "delete" ? "" : `/${action}`}`, {
-            method: action === "delete" ? "DELETE" : "POST",
+          const response = await fetch(`/api/console/workloads/${encodeURIComponent(workload.id)}${action === "delete" || action === "rename" ? "" : `/${action}`}`, {
+            method: action === "delete" ? "DELETE" : action === "rename" ? "PATCH" : "POST",
             headers: { "Content-Type": "application/json" },
             ...(action === "attach" ? { body: JSON.stringify({ subnet_id: subnet, ...(ip.trim() ? { ip: ip.trim() } : {}) }) } : {}),
+            ...(action === "rename" ? { body: JSON.stringify({ name: name.trim() }) } : {}),
           });
           if (response.status === 401) { router.replace("/login"); return; }
           const result = await response.json();
@@ -207,8 +211,13 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
       }}>
         <div className="dialog-body">
           <p id="workload-action-description">
-            {action === "attach" ? <>Connect <strong>{workload.name}</strong> to a subnet in your VPC.</> : action === "detach" ? <>Disconnect <strong>{workload.name}</strong> from its subnet. Its network connection will be removed.</> : <>Permanently delete <strong>{workload.name}</strong>? This action cannot be undone.</>}
+            {action === "rename" ? <>Ubah nama <strong>{workload.name}</strong>. Pengaturan jaringan workload tetap mengikuti resource yang sama.</> : action === "attach" ? <>Connect <strong>{workload.name}</strong> to a subnet in your VPC.</> : action === "detach" ? <>Disconnect <strong>{workload.name}</strong> from its subnet. Its network connection will be removed.</> : <>Permanently delete <strong>{workload.name}</strong>? This action cannot be undone.</>}
           </p>
+          {action === "rename" && <fieldset disabled={busy} className="ec2-attach-fields">
+            <label htmlFor="workload-rename-name">Name <span aria-hidden="true">*</span></label>
+            <input id="workload-rename-name" value={name} required maxLength={100} onChange={(event) => setName(event.target.value)} aria-describedby="workload-rename-help" />
+            <p id="workload-rename-help">Gunakan 1–100 karakter: huruf, angka, spasi, titik, garis bawah, atau tanda hubung.</p>
+          </fieldset>}
           {action === "attach" && (
             <fieldset disabled={busy} className="ec2-attach-fields">
               <label htmlFor="workload-attach-subnet">Subnet <span aria-hidden="true">*</span></label>

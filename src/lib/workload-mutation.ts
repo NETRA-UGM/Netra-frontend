@@ -74,6 +74,6 @@ export async function mutateWorkload(
     if (!result.ok) return reply({ error: "Aksi belum dapat diselesaikan. Periksa status workload dan konfigurasi subnet lalu coba lagi." }, 502);
     return reply({ ok: true });
   } catch {
-    return reply({ error: "Hasil aksi belum dapat dipastikan karena koneksi terputus. Perbarui daftar workload sebelum mencoba lagi." }, 503);
+    return reply({ error: "Hasil aksi belum dapat dipastikan karena koneksi terputus. Perbarui daftar workload sebelum mencoba lagi.", uncertain: true }, 503);
   }
 }

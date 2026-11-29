@@ -312,7 +312,7 @@ export default function LaunchInstance() {
               (!data.vpcs.length || (!!vpcId && !subnets.length)) && (
                 <p className="ec2-network-help">
                   Siapkan VPC dan subnet sebelum meluncurkan workload.{" "}
-                  <Link href="/dashboard?panel=vpcs">Kelola jaringan</Link>
+                  <Link href="/VPC-lite/vpcs">Kelola jaringan</Link>
                 </p>
               )}
             <div className="ec2-field">
@@ -330,7 +330,7 @@ export default function LaunchInstance() {
               </div>
               <small>
                 Gateway mengikuti konfigurasi VPC.{" "}
-                <Link href="/dashboard?panel=network">
+                <Link href={vpcId ? `/VPC-lite/create?step=internet-gateways&vpc=${vpcId}` : "/VPC-lite/vpcs"}>
                   Kelola koneksi jaringan
                 </Link>
               </small>
