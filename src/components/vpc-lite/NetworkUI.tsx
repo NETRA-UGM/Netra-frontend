@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useEffect, type ReactNode, type SelectHTMLAttributes } from "react";
 import { FiChevronDown, FiChevronRight, FiExternalLink, FiInfo, FiMessageCircle, FiRefreshCw } from "react-icons/fi";
+import ConfigurationFeedback, { AssistanceDetails } from "../configuration/ConfigurationFeedback";
+import { useResourceAssistance } from "../configuration/ResourceAssistance";
 
 export function NetworkSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <div className="network-select"><select {...props} /><FiChevronDown aria-hidden="true" /></div>;
@@ -33,14 +35,13 @@ export function NetworkInfo({ title, children, tone = "info" }: { title?: string
   </div>;
 }
 
-export function NetworkField({ id, label, hint, error, required, children }: {
-  id: string; label: string; hint?: string; error?: string; required?: boolean; children: ReactNode;
+export function NetworkField({ id, label, hint, error, required, children, resourceId }: {
+  id: string; label: string; hint?: string; error?: string; required?: boolean; children: ReactNode; resourceId?: string;
 }) {
   return <div className="network-field">
     <label htmlFor={id}>{label}{required && <span className="network-required"> *</span>}</label>
     {hint && <small id={`${id}-hint`}>{hint}</small>}
-    {children}
-    {error && <span className="network-field-error" id={`${id}-error`} role="alert">{error}</span>}
+    <ConfigurationFeedback id={id} label={label} hint={hint} error={error} resourceId={resourceId}>{children}</ConfigurationFeedback>
   </div>;
 }
 
@@ -52,19 +53,27 @@ export function NetworkSummary({ rows, title = "Ringkasan konfigurasi" }: { rows
 }
 
 const help = [
-  ["Subnet mana yang cocok?", "Pilih public untuk workload yang membutuhkan jalur ke internet, atau private untuk komunikasi internal. Konektivitas tetap mengikuti route table, internet gateway, dan aturan NACL yang tersedia."],
-  ["Apa perbedaan public dan private subnet?", "Tipe public/private dicatat saat subnet dibuat. Periksa route table dan NACL milik subnet sebelum menghubungkan workload. NAT Gateway belum tersedia pada layanan saat ini."],
-  ["Kenapa workload saya tidak bisa akses internet?", "Periksa VPC dan subnet workload, status internet gateway, route dengan target igw, dan aturan inbound/outbound NACL. Gunakan AI Troubleshoot untuk melihat insiden yang tercatat."],
+  "Subnet mana yang cocok?",
+  "Apa perbedaan public dan private subnet?",
+  "Kenapa workload saya tidak bisa akses internet?",
 ];
 
 export function NetworkHelp() {
-  const [active, setActive] = useState<number | null>(null);
-  return <aside className="network-help network-form-card" aria-label="Panduan konfigurasi">
-    <h2>Panduan konfigurasi <span className="vpc-beta">NETRA</span></h2>
+  const context = useResourceAssistance();
+  const activeId = context?.active?.id;
+  const activeLabel = context?.active?.label;
+  useEffect(() => {
+    if (activeId && window.matchMedia("(max-width: 1150px)").matches) {
+      document.getElementById("network-configuration-assistant")?.scrollIntoView({ block: "start" });
+      document.getElementById("network-configuration-assistant-title")?.focus({ preventScroll: true });
+    }
+  }, [activeId, activeLabel]);
+  return <aside id="network-configuration-assistant" className="network-help network-form-card" aria-label="Panduan konfigurasi">
+    <h2 id="network-configuration-assistant-title" tabIndex={-1}>AI Assistant <span className="vpc-beta">Beta</span></h2>
+    {context && <AssistanceDetails field={context.active} />}
     <div className="network-help-body"><strong>Butuh bantuan membuat jaringan?</strong><p>Panduan VPC, subnet, routing, dan troubleshooting.</p>
-      {help.map(([question, answer], i) => <div key={question}>
-        <button type="button" aria-expanded={active === i} onClick={() => setActive(active === i ? null : i)}><FiMessageCircle /><span>{question}</span><FiChevronRight /></button>
-        {active === i && <p className="network-help-answer">{answer}</p>}
+      {help.map((question) => <div key={question}>
+        <button type="button" aria-expanded={context?.active?.id === "question" && context.active.label === question} aria-controls="network-configuration-assistant" disabled={!context} onClick={() => context?.open({ id: "question", label: question, value: question })}><FiMessageCircle /><span>{question}</span><FiChevronRight /></button>
       </div>)}
     </div>
   </aside>;

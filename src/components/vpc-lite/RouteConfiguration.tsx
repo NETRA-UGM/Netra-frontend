@@ -7,6 +7,7 @@ import { validateNetworkInput, type NetworkRoute, type Vpc, type NetworkSubnet, 
 import { NetworkField, NetworkSelect, NetworkInfo, NetworkSummary } from "./NetworkUI";
 import { useNetworkList } from "./useNetworkResources";
 import type { NetworkMutation } from "./useNetworkMutation";
+import { useAssistanceResource } from "../configuration/ResourceAssistance";
 
 export default function RouteConfiguration({ vpc, subnets, tables, hasGateway, unavailable, mutation, initialTableId, refreshKey }: {
   vpc: Vpc; subnets: NetworkSubnet[]; tables: RouteTable[]; hasGateway: boolean; unavailable: boolean; mutation: NetworkMutation; initialTableId: string; refreshKey: number;
@@ -20,12 +21,17 @@ export default function RouteConfiguration({ vpc, subnets, tables, hasGateway, u
   const routes = useNetworkList<NetworkRoute>(table ? `route-tables/${table.id}/routes` : null, refreshKey);
   const subnet = subnets.find((row) => row.id === table?.subnet_id);
   const disabled = mutation.pending || mutation.uncertain || unavailable;
+  useAssistanceResource({ vpcId: vpc.id, subnetId: subnet?.id, resourceType: "route_table", resourceId: table?.id, draft: { destination, target, editingRouteId: editingId } });
+  function routeErrors(nextDestination: string, nextTarget: string) {
+    const validation = validateNetworkInput("route", { destination: nextDestination, target: nextTarget });
+    if (nextTarget === "igw" && !hasGateway) validation.errors.target = "Buat internet gateway pada VPC ini terlebih dahulu.";
+    if (routes.rows.some((row) => row.id !== editingId && row.destination === nextDestination.trim())) validation.errors.destination = "Route untuk tujuan ini sudah tersedia. Periksa daftar route.";
+    return validation;
+  }
   async function addRoute(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!table || disabled || routes.loading || routes.error) return;
-    const validation = validateNetworkInput("route", { destination, target });
-    if (target === "igw" && !hasGateway) validation.errors.target = "Buat internet gateway pada VPC ini terlebih dahulu.";
-    if (routes.rows.some((row) => row.id !== editingId && row.destination === destination.trim())) validation.errors.destination = "Route untuk tujuan ini sudah tersedia. Periksa daftar route.";
+    const validation = routeErrors(destination, target);
     if (Object.keys(validation.errors).length) { mutation.invalid(validation.errors); return; }
     await mutation.run<NetworkRoute>(`route-tables/${table.id}/routes${editingId ? `/${editingId}` : ""}`, editingId ? "PUT" : "POST", validation.payload, editingId ? "Route berhasil diperbarui." : "Route berhasil ditambahkan.", async () => { setDestination(""); setEditingId(null); await routes.reload(); });
   }
@@ -33,7 +39,7 @@ export default function RouteConfiguration({ vpc, subnets, tables, hasGateway, u
     <h2>Route Table Settings</h2>
     <NetworkInfo title="Route table yang tersedia">Gunakan route table dari layanan NETRA. Pembuatan dan penggantian nama route table belum tersedia; asosiasi subnet ditampilkan sesuai data yang dikembalikan.</NetworkInfo>
     {!tables.length ? <div className="network-empty">{unavailable ? "Data route table belum dapat dimuat." : "Belum ada route table pada VPC ini."}<Link className="network-text-link" href={`/VPC-lite/create?step=subnets&vpc=${vpc.id}`}>Buat subnet atau perbarui data setelah konfigurasi di backend.</Link></div> : <>
-      <NetworkField id="route-table" label="Route Table" required>
+      <NetworkField id="route-table" label="Route Table" required resourceId={table?.id}>
         <NetworkSelect id="route-table" value={table?.id ?? ""} disabled={disabled} onChange={(event) => { setTableId(event.target.value); setConfirmId(null); setEditingId(null); setDestination(""); setTarget("local"); mutation.clear(); }}>
           <option value="" disabled>Select a route table</option>
           {tables.map((row) => <option key={row.id} value={row.id}>{subnets.find((item) => item.id === row.subnet_id)?.name ?? row.subnet_id} — {row.id}</option>)}
@@ -51,10 +57,10 @@ export default function RouteConfiguration({ vpc, subnets, tables, hasGateway, u
       <form className="network-inline-form" onSubmit={addRoute} noValidate>
         <h3>{editingId ? "Edit Route" : "Add Route"}</h3><div className="network-field-grid">
           <NetworkField id="route-destination" label="Destination IPv4 CIDR" required error={mutation.fields.destination}>
-            <input id="route-destination" value={destination} placeholder="0.0.0.0/0" disabled={disabled} aria-invalid={!!mutation.fields.destination} aria-describedby={mutation.fields.destination ? "route-destination-error" : undefined} onChange={(event) => setDestination(event.target.value)} />
+            <input id="route-destination" value={destination} placeholder="0.0.0.0/0" disabled={disabled} aria-invalid={!!mutation.fields.destination} aria-describedby={mutation.fields.destination ? "route-destination-error" : undefined} onChange={(event) => { setDestination(event.target.value); mutation.revalidate(routeErrors(event.target.value, target).errors); }} />
           </NetworkField>
           <NetworkField id="route-target" label="Target" required error={mutation.fields.target}>
-            <NetworkSelect id="route-target" value={target} disabled={disabled} aria-invalid={!!mutation.fields.target} onChange={(event) => setTarget(event.target.value as "local" | "igw")}><option value="local">local</option><option value="igw">igw — Internet Gateway</option></NetworkSelect>
+            <NetworkSelect id="route-target" value={target} disabled={disabled} aria-invalid={!!mutation.fields.target} onChange={(event) => { setTarget(event.target.value as "local" | "igw"); mutation.revalidate(routeErrors(destination, event.target.value).errors); }}><option value="local">local</option><option value="igw">igw — Internet Gateway</option></NetworkSelect>
           </NetworkField>
         </div>
         {!hasGateway && <p className="network-muted">Untuk target igw, <Link className="network-text-link" href={`/VPC-lite/create?step=internet-gateways&vpc=${vpc.id}`}>buat Internet Gateway</Link> pada VPC ini terlebih dahulu.</p>}

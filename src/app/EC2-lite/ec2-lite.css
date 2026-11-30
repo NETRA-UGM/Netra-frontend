@@ -657,6 +657,95 @@
   font-size: 12px;
 }
 
+.ec2-configuration-control {
+  position: relative;
+  min-width: 0;
+}
+
+.ec2-configuration-control.has-issue > input,
+.ec2-configuration-control.has-issue > select,
+.ec2-configuration-control.has-issue > .ec2-readonly {
+  border-color: #d91515;
+  box-shadow: none;
+  padding-right: 38px;
+}
+
+.ec2-configuration-control.has-issue > select {
+  padding-right: 58px;
+}
+
+.ec2-configuration-indicator {
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+}
+
+.ec2-configuration-control:has(select) .ec2-configuration-indicator {
+  right: 24px;
+}
+
+.ec2-configuration-indicator:hover {
+  background: #fff1f1;
+}
+
+.ec2-configuration-indicator:focus-visible {
+  outline: 2px solid #0972d3;
+  outline-offset: 2px;
+}
+
+.ec2-assistant-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec2-assistant-heading h2 { margin: 0; }
+.ec2-assistant-heading .icon-button { width: 24px; height: 24px; }
+.ec2-help .ec2-help-body { min-height: 508px; }
+.ec2-help-body img, .ec2-summary img { flex: none; }
+
+.ec2-assistant-context {
+  padding: 10px 0 6px;
+  color: #414d5c;
+  font-size: 11px;
+}
+
+.ec2-assistant-findings {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ec2-assistant-finding {
+  padding: 10px;
+  border: 1px solid #9bc1ea;
+  border-radius: 4px;
+  background: white;
+}
+
+.ec2-assistant-source { color: #2f6db5; font-size: 10px; }
+.ec2-assistant-finding h3 { margin: 4px 0; font-size: 12px; font-weight: 600; }
+.ec2-assistant-finding p { white-space: pre-line; }
+.ec2-assistant-finding ol { margin: 8px 0; padding-left: 18px; list-style: decimal; }
+.ec2-assistant-finding li + li { margin-top: 4px; }
+.ec2-assistant-finding a { display: inline-flex; align-items: center; gap: 6px; color: #0972d3; font-weight: 600; }
+.ec2-assistant-other { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+.ec2-assistant-other button { padding: 3px 6px; border: 1px solid #8db8e8; border-radius: 4px; background: white; color: #0972d3; font-size: 11px; }
+.ec2-help-body > .ec2-assistant-refresh { margin-bottom: 12px; color: #0972d3; }
+
 @media (max-width: 1100px) {
   .ec2-overview-grid {
     margin-inline: 0;

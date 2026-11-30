@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./configuration-assistance.css";
 
 export const metadata: Metadata = {
   title: "NETRA | Network Control Plane",

@@ -15,6 +15,10 @@ export function useNetworkMutation() {
   const [uncertain, setUncertain] = useState(false);
   function clear() { setError(""); setFields({}); setNotice(""); }
   function invalid(errors: FieldErrors) { setFields(errors); setError("Periksa field yang ditandai."); setNotice(""); }
+  function revalidate(errors: FieldErrors) {
+    setFields((previous) => Object.fromEntries(Object.keys(previous).filter((key) => errors[key]).map((key) => [key, errors[key]])));
+    if (!Object.values(errors).some(Boolean)) setError((previous) => previous === "Periksa field yang ditandai." ? "" : previous);
+  }
   async function run<T>(path: string, method: string, payload: unknown, success: string, onSuccess: (value: T) => void | Promise<void>, namespace: "network" | "console" = "network") {
     if (lock.current || uncertain) return;
     lock.current = true;
@@ -36,7 +40,7 @@ export function useNetworkMutation() {
     } finally { lock.current = false; setPending(false); }
   }
   function reviewed() { setUncertain(false); clear(); }
-  return { pending, error, fields, notice, uncertain, run, clear, invalid, reviewed };
+  return { pending, error, fields, notice, uncertain, run, clear, invalid, revalidate, reviewed };
 }
 
 export type NetworkMutation = ReturnType<typeof useNetworkMutation>;
