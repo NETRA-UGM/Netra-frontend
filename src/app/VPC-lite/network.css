@@ -116,8 +116,9 @@
 .network-empty .network-text-link { display: block; margin-top: 12px; }
 .network-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 20px 32px 8px; font-size: 12px; color: #64748b; }
 .network-footer span:last-child { color: #94a3b8; }
+.network-help { position: sticky; top: 16px; align-self: start; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .network-help h2 { font-size: 14px; margin-bottom: 12px; }
-.network-help-body { min-height: calc(100% - 32px); border-radius: 6px; padding: 10px; background: #eaf1fb; font-size: 11px; }
+.network-help-body { border-radius: 6px; padding: 10px; background: #eaf1fb; font-size: 11px; }
 .network-help-body > p { margin: 5px 0 10px; color: #2f6db5; }
 .network-help-body button { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; border: 1px solid #9bc1ea; background: #fff; border-radius: 4px; padding: 8px; text-align: left; }
 .network-help-body button svg { width: 13px; height: 13px; color: #0972d3; }
@@ -147,6 +148,7 @@
 @media (max-width: 1150px) {
   .network-builder-layout.with-help { grid-template-columns: minmax(0, 1fr); }
   .network-help-body { min-height: auto; }
+  .network-help { position: static; max-height: none; overflow: visible; }
   .network-heading { flex-wrap: wrap; }
   .network-heading .vpc-actions { margin-left: auto; }
 }

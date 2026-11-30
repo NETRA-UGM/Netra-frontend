@@ -1,37 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FcLinux } from "react-icons/fc";
 import {
-  FiActivity,
-  FiArrowRight,
   FiCheckCircle,
   FiInfo,
-  FiMessageCircle,
   FiPlus,
-  FiServer,
   FiShare2,
   FiX,
 } from "react-icons/fi";
 import Ec2PageHeading from "./Ec2PageHeading";
 import { useEc2Resources } from "./useEc2Resources";
-
-const help = [
-  [
-    "Subnet mana yang cocok?",
-    "Pilih subnet public untuk workload yang memerlukan jalur internet melalui gateway dan route table. Gunakan subnet private untuk komunikasi internal sesuai aturan jaringan.",
-  ],
-  [
-    "Apa perbedaan public dan private subnet?",
-    "Subnet public digunakan untuk resource yang memerlukan akses jaringan luar. Subnet private digunakan untuk resource internal. Konektivitas tetap bergantung pada route table dan aturan jaringan.",
-  ],
-  [
-    "Kenapa workload saya tidak bisa akses internet?",
-    "Periksa hubungan workload ke subnet, internet gateway, route table, serta Network ACL. Buka AI Troubleshooter untuk melihat insiden yang tercatat.",
-  ],
-];
+import { localConfigurationIssues, type ConfigurationField as Field } from "@/lib/configuration-assistance";
+import { useConfigurationAssistance } from "../configuration/useConfigurationAssistance";
+import ConfigurationField from "./ConfigurationField";
+import ConfigurationAssistant from "./ConfigurationAssistant";
 
 export default function LaunchInstance() {
   const { data, loading, error, reload } = useEc2Resources();
@@ -45,7 +31,9 @@ export default function LaunchInstance() {
   const [created, setCreated] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const [helpIndex, setHelpIndex] = useState<number | null>(null);
+  const [checked, setChecked] = useState<Partial<Record<Field, boolean>>>({});
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [activeField, setActiveField] = useState<Field | null>(null);
   const [creationUncertain, setCreationUncertain] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const busy = useRef(false);
@@ -56,10 +44,24 @@ export default function LaunchInstance() {
     (gateway) => gateway.vpc_id === vpcId,
   );
   const validName = /^[A-Za-z0-9 _.-]{1,100}$/.test(name.trim());
-  const nameError = validation && !validName;
-  const vpcError = validation && !selectedVpc;
-  const subnetError = validation && !selectedSubnet;
-  const review = validation || !!created;
+  const assistance = useConfigurationAssistance(vpcId, subnetId);
+  const issues = [...localConfigurationIssues({ name, vpc: selectedVpc, subnet: selectedSubnet, gateways,
+    checked: { name: validation || checked.name, vpc: validation || checked.vpc, subnet: validation || checked.subnet },
+  }), ...assistance.issues];
+  const nameIssue = issues.find((issue) => issue.field === "name");
+  const vpcIssue = issues.find((issue) => issue.field === "vpc");
+  const subnetIssue = issues.find((issue) => issue.field === "subnet");
+  const gatewayIssue = issues.find((issue) => issue.field === "gateway");
+  const review = reviewOpen;
+  function openAssistance(field: Field) { setActiveField(field); setReviewOpen(true); }
+  function checkField(field: Field) { setChecked((value) => ({ ...value, [field]: true })); }
+
+  useEffect(() => {
+    if (review && window.matchMedia("(max-width: 760px)").matches) {
+      document.getElementById("configuration-assistant")?.scrollIntoView({ block: "start" });
+      document.getElementById("configuration-assistant-title")?.focus({ preventScroll: true });
+    }
+  }, [review, activeField]);
 
   async function send(path: string, body: object) {
     const response = await fetch(path, {
@@ -110,6 +112,7 @@ export default function LaunchInstance() {
           );
         workload = { id: result.id, name: result.name };
         setCreated(workload);
+        setReviewOpen(true);
         setCreationUncertain(false);
       }
       await send(
@@ -208,10 +211,7 @@ export default function LaunchInstance() {
           <section className="ec2-form-card">
             <h2>1. Name and Template</h2>
             <p>Specify the workload name and the template to be used.</p>
-            <label className="ec2-field" htmlFor="workload-name">
-              <span>
-                Workload name <span className="required">*</span>
-              </span>
+            <ConfigurationField id="workload-name" field="name" label={<>Workload name <span className="required">*</span></>} issue={nameIssue} expanded={review && activeField === "name"} onOpen={openAssistance}>
               <input
                 id="workload-name"
                 name="name"
@@ -220,18 +220,13 @@ export default function LaunchInstance() {
                 maxLength={100}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
+                onBlur={() => checkField("name")}
                 readOnly={!!created}
                 disabled={pending}
-                aria-invalid={nameError}
-                aria-describedby={nameError ? "name-error" : undefined}
+                aria-invalid={!!nameIssue}
+                aria-describedby={nameIssue ? "workload-name-error" : undefined}
               />
-            </label>
-            {nameError && (
-              <p id="name-error" className="ec2-field-error">
-                Gunakan 1–100 karakter berupa huruf, angka, spasi, titik, garis
-                bawah, atau tanda hubung.
-              </p>
-            )}
+            </ConfigurationField>
             <div className="ec2-field">
               <span>Template</span>
               <div className="ec2-template">
@@ -251,14 +246,14 @@ export default function LaunchInstance() {
               Select the VPC and subnet where the workload will be launched.
             </p>
             <div className="ec2-field-grid">
-              <label className="ec2-field" htmlFor="workload-vpc">
-                VPC
+              <ConfigurationField id="workload-vpc" field="vpc" label="VPC" issue={vpcIssue} expanded={review && activeField === "vpc"} onOpen={openAssistance}>
                 <select
                   id="workload-vpc"
                   value={vpcId}
                   disabled={pending || loading}
-                  aria-invalid={vpcError}
-                  aria-describedby={vpcError ? "vpc-error" : undefined}
+                  aria-invalid={!!vpcIssue}
+                  aria-describedby={vpcIssue ? "workload-vpc-error" : undefined}
+                  onBlur={() => checkField("vpc")}
                   onChange={(event) => {
                     setVpcId(event.target.value);
                     setSubnetId("");
@@ -277,20 +272,15 @@ export default function LaunchInstance() {
                     </option>
                   ))}
                 </select>
-                {vpcError && (
-                  <span id="vpc-error" className="ec2-field-error">
-                    Pilih VPC yang tersedia.
-                  </span>
-                )}
-              </label>
-              <label className="ec2-field" htmlFor="workload-subnet">
-                Subnet
+              </ConfigurationField>
+              <ConfigurationField id="workload-subnet" field="subnet" label="Subnet" issue={subnetIssue} expanded={review && activeField === "subnet"} onOpen={openAssistance}>
                 <select
                   id="workload-subnet"
                   value={subnetId}
                   disabled={pending || loading || !vpcId}
-                  aria-invalid={subnetError}
-                  aria-describedby={subnetError ? "subnet-error" : undefined}
+                  aria-invalid={!!subnetIssue}
+                  aria-describedby={subnetIssue ? "workload-subnet-error" : undefined}
+                  onBlur={() => checkField("subnet")}
                   onChange={(event) => setSubnetId(event.target.value)}
                 >
                   <option value="">Select a subnet</option>
@@ -300,12 +290,7 @@ export default function LaunchInstance() {
                     </option>
                   ))}
                 </select>
-                {subnetError && (
-                  <span id="subnet-error" className="ec2-field-error">
-                    Pilih subnet dalam VPC tersebut.
-                  </span>
-                )}
-              </label>
+              </ConfigurationField>
             </div>
             {!loading &&
               !error &&
@@ -315,9 +300,8 @@ export default function LaunchInstance() {
                   <Link href="/VPC-lite/vpcs">Kelola jaringan</Link>
                 </p>
               )}
-            <div className="ec2-field">
-              <span>Internet Gateway</span>
-              <div className="ec2-readonly">
+            <ConfigurationField id="workload-gateway" field="gateway" label="Internet Gateway" issue={gatewayIssue} expanded={review && activeField === "gateway"} onOpen={openAssistance}>
+              <div id="workload-gateway" className="ec2-readonly" role="group" aria-label="Internet Gateway" aria-describedby={gatewayIssue ? "workload-gateway-error" : undefined}>
                 <FiShare2 aria-hidden="true" />
                 {gateways.length
                   ? gateways
@@ -328,7 +312,8 @@ export default function LaunchInstance() {
                       .join(", ")
                   : "No internet gateway in the selected VPC"}
               </div>
-              <small>
+            </ConfigurationField>
+            <div className="ec2-field"><small>
                 Gateway mengikuti konfigurasi VPC.{" "}
                 <Link href={vpcId ? `/VPC-lite/create?step=internet-gateways&vpc=${vpcId}` : "/VPC-lite/vpcs"}>
                   Kelola koneksi jaringan
@@ -377,27 +362,27 @@ export default function LaunchInstance() {
                   {
                     title: "VPC",
                     text: selectedVpc?.name ?? "Belum dipilih",
-                    Icon: FiShare2,
+                    icon: "vpc",
                   },
                   {
                     title: "Subnet",
-                    text: selectedSubnet?.name ?? "Belum dipilih",
-                    Icon: FiShare2,
+                    text: selectedSubnet ? `${selectedSubnet.name} (${selectedSubnet.cidr})` : "Belum dipilih",
+                    icon: "subnet",
                   },
                   {
                     title: "Template",
                     text: "NETRA Linux Workload",
-                    Icon: FiServer,
+                    icon: "template",
                   },
                   {
                     title: "Health check",
                     text: "Belum tersedia",
-                    Icon: FiActivity,
+                    icon: "health",
                   },
-                ].map(({ title, text, Icon }) => (
+                ].map(({ title, text, icon }) => (
                   <div key={title}>
                     <dt>
-                      <Icon />
+                      <Image src={`/ec2-lite/assistance/${icon}.svg`} alt="" width={16} height={16} unoptimized />
                       {title}
                     </dt>
                     <dd>{text}</dd>
@@ -405,32 +390,7 @@ export default function LaunchInstance() {
                 ))}
               </dl>
             </section>
-            <section className="ec2-card ec2-help">
-              <h2>Configuration help</h2>
-              <div className="ec2-help-body">
-                <strong>Butuh bantuan membuat workload?</strong>
-                <p>Panduan VPC, subnet, dan konektivitas.</p>
-                {help.map(([question], index) => (
-                  <button
-                    type="button"
-                    key={question}
-                    aria-expanded={helpIndex === index}
-                    onClick={() =>
-                      setHelpIndex(helpIndex === index ? null : index)
-                    }
-                  >
-                    <FiMessageCircle />
-                    <span>{question}</span>
-                    <FiArrowRight />
-                  </button>
-                ))}
-                {helpIndex !== null && (
-                  <p role="status" className="ec2-help-answer">
-                    {help[helpIndex][1]}
-                  </p>
-                )}
-              </div>
-            </section>
+            <ConfigurationAssistant key={activeField ?? "general"} issues={issues} activeField={activeField} vpc={selectedVpc} subnet={selectedSubnet} name={name} onClose={() => { setReviewOpen(false); setActiveField(null); }} onSelect={openAssistance} />
           </aside>
         )}
       </div>

@@ -6,6 +6,7 @@ import { validateNetworkInput, type NaclRule, type NaclRuleInput, type NetworkAc
 import { NetworkField, NetworkSelect, NetworkInfo, NetworkSummary } from "./NetworkUI";
 import { useNetworkList } from "./useNetworkResources";
 import type { NetworkMutation } from "./useNetworkMutation";
+import { useAssistanceResource } from "../configuration/ResourceAssistance";
 
 const initialRule = { rule_no: "", protocol: "tcp" as NaclRuleInput["protocol"], cidr: "", action: "allow" as NaclRuleInput["action"], port_from: "", port_to: "" };
 
@@ -24,6 +25,14 @@ export default function NaclConfiguration({ vpc, subnets, nacls, unavailable, mu
   const disabled = mutation.pending || mutation.uncertain || unavailable;
   const rows = rules.rows.filter((row) => row.direction === direction).sort((a, b) => a.rule_no - b.rule_no);
   const usesPorts = form.protocol === "tcp" || form.protocol === "udp";
+  useAssistanceResource({ vpcId: vpc.id, subnetId: subnet?.id, resourceType: "nacl", resourceId: nacl?.id, draft: { ...form, direction, editingRuleId: editingId } });
+  function ruleValidation(next: typeof form) {
+    const withPorts = next.protocol === "tcp" || next.protocol === "udp";
+    const validation = validateNetworkInput("rule", { ...next, direction, rule_no: next.rule_no === "" ? null : Number(next.rule_no), port_from: withPorts && next.port_from !== "" ? Number(next.port_from) : null, port_to: withPorts && next.port_to !== "" ? Number(next.port_to) : null });
+    if (rows.some((row) => row.id !== editingId && row.rule_no === Number(next.rule_no))) validation.errors.rule_no = "Nomor aturan sudah dipakai pada arah ini.";
+    return validation;
+  }
+  function updateForm(next: typeof form) { setForm(next); mutation.revalidate(ruleValidation(next).errors); }
   function resetEditor() { setForm(initialRule); setEditingId(null); setEditorOpen(false); setConfirmId(null); mutation.clear(); }
   function edit(row: NaclRule) {
     setEditingId(row.id); setEditorOpen(true); mutation.clear();
@@ -32,8 +41,7 @@ export default function NaclConfiguration({ vpc, subnets, nacls, unavailable, mu
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!nacl || disabled || rules.loading || rules.error) return;
-    const validation = validateNetworkInput("rule", { ...form, direction, rule_no: form.rule_no === "" ? null : Number(form.rule_no), port_from: usesPorts && form.port_from !== "" ? Number(form.port_from) : null, port_to: usesPorts && form.port_to !== "" ? Number(form.port_to) : null });
-    if (rows.some((row) => row.id !== editingId && row.rule_no === Number(form.rule_no))) validation.errors.rule_no = "Nomor aturan sudah dipakai pada arah ini.";
+    const validation = ruleValidation(form);
     if (Object.keys(validation.errors).length) { mutation.invalid(validation.errors); return; }
     await mutation.run<NaclRule>(`nacls/${nacl.id}/rules${editingId ? `/${editingId}` : ""}`, editingId ? "PUT" : "POST", validation.payload, editingId ? "Aturan NACL berhasil diperbarui." : "Aturan NACL berhasil ditambahkan.", async () => { setForm(initialRule); setEditingId(null); setEditorOpen(false); await rules.reload(); });
   }
@@ -41,7 +49,7 @@ export default function NaclConfiguration({ vpc, subnets, nacls, unavailable, mu
     <h2>1. Network ACL Settings</h2>
     <NetworkInfo>Pilih Network ACL yang disediakan backend untuk subnet VPC ini. Nama dapat diubah melalui daftar Network ACLs. Pembuatan dan perubahan asosiasi NACL serta Security Group belum tersedia.</NetworkInfo>
     {!nacls.length ? <p className="network-empty">{unavailable ? "Data NACL belum dapat dimuat." : "Belum ada Network ACL untuk subnet pada VPC ini. Buat subnet atau perbarui data setelah konfigurasi di backend."}</p> : <>
-      <NetworkField id="network-acl" label="Network ACL" required>
+      <NetworkField id="network-acl" label="Network ACL" required resourceId={nacl?.id}>
         <NetworkSelect id="network-acl" value={nacl?.id ?? ""} disabled={disabled} onChange={(event) => { setNaclId(event.target.value); resetEditor(); }}>
           <option value="" disabled>Select a Network ACL</option>
           {nacls.map((row) => <option key={row.id} value={row.id}>{row.name} — {subnets.find((item) => item.id === row.subnet_id)?.name ?? row.subnet_id}</option>)}
@@ -61,12 +69,12 @@ export default function NaclConfiguration({ vpc, subnets, nacls, unavailable, mu
       {editorOpen && <form className="network-inline-form" onSubmit={save} noValidate>
         <h3>{editingId ? "Edit Rule" : "Add Rule"} — {direction}</h3>
         <div className="network-field-grid">
-          <NetworkField id="rule-number" label="Rule #" required hint="Nomor urut 1–32766." error={mutation.fields.rule_no}><input id="rule-number" type="number" min={1} max={32766} value={form.rule_no} disabled={disabled} aria-invalid={!!mutation.fields.rule_no} onChange={(event) => setForm({ ...form, rule_no: event.target.value })} /></NetworkField>
-          <NetworkField id="rule-protocol" label="Protocol" required error={mutation.fields.protocol}><NetworkSelect id="rule-protocol" value={form.protocol} disabled={disabled} onChange={(event) => setForm({ ...form, protocol: event.target.value as NaclRuleInput["protocol"] })}>{["tcp", "udp", "icmp", "all"].map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}</NetworkSelect></NetworkField>
-          <NetworkField id="rule-cidr" label={direction === "inbound" ? "Source IPv4 CIDR" : "Destination IPv4 CIDR"} required error={mutation.fields.cidr}><input id="rule-cidr" value={form.cidr} placeholder="10.0.0.0/16" disabled={disabled} aria-invalid={!!mutation.fields.cidr} onChange={(event) => setForm({ ...form, cidr: event.target.value })} /></NetworkField>
-          <NetworkField id="rule-action" label="Action" required error={mutation.fields.action}><NetworkSelect id="rule-action" value={form.action} disabled={disabled} onChange={(event) => setForm({ ...form, action: event.target.value as NaclRuleInput["action"] })}><option value="allow">Allow</option><option value="deny">Deny</option></NetworkSelect></NetworkField>
-          <NetworkField id="rule-port-from" label="Port from" hint="Kosongkan kedua port untuk semua port." error={mutation.fields.port_from}><input id="rule-port-from" type="number" min={0} max={65535} value={usesPorts ? form.port_from : ""} disabled={disabled || !usesPorts} aria-invalid={!!mutation.fields.port_from} onChange={(event) => setForm({ ...form, port_from: event.target.value })} /></NetworkField>
-          <NetworkField id="rule-port-to" label="Port to" error={mutation.fields.port_to}><input id="rule-port-to" type="number" min={0} max={65535} value={usesPorts ? form.port_to : ""} disabled={disabled || !usesPorts} aria-invalid={!!mutation.fields.port_to} onChange={(event) => setForm({ ...form, port_to: event.target.value })} /></NetworkField>
+          <NetworkField id="rule-number" label="Rule #" required hint="Nomor urut 1–32766." error={mutation.fields.rule_no}><input id="rule-number" type="number" min={1} max={32766} value={form.rule_no} disabled={disabled} aria-invalid={!!mutation.fields.rule_no} onChange={(event) => updateForm({ ...form, rule_no: event.target.value })} /></NetworkField>
+          <NetworkField id="rule-protocol" label="Protocol" required error={mutation.fields.protocol}><NetworkSelect id="rule-protocol" value={form.protocol} disabled={disabled} onChange={(event) => updateForm({ ...form, protocol: event.target.value as NaclRuleInput["protocol"] })}>{["tcp", "udp", "icmp", "all"].map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}</NetworkSelect></NetworkField>
+          <NetworkField id="rule-cidr" label={direction === "inbound" ? "Source IPv4 CIDR" : "Destination IPv4 CIDR"} required error={mutation.fields.cidr}><input id="rule-cidr" value={form.cidr} placeholder="10.0.0.0/16" disabled={disabled} aria-invalid={!!mutation.fields.cidr} onChange={(event) => updateForm({ ...form, cidr: event.target.value })} /></NetworkField>
+          <NetworkField id="rule-action" label="Action" required error={mutation.fields.action}><NetworkSelect id="rule-action" value={form.action} disabled={disabled} onChange={(event) => updateForm({ ...form, action: event.target.value as NaclRuleInput["action"] })}><option value="allow">Allow</option><option value="deny">Deny</option></NetworkSelect></NetworkField>
+          <NetworkField id="rule-port-from" label="Port from" hint="Kosongkan kedua port untuk semua port." error={mutation.fields.port_from}><input id="rule-port-from" type="number" min={0} max={65535} value={usesPorts ? form.port_from : ""} disabled={disabled || !usesPorts} aria-invalid={!!mutation.fields.port_from} onChange={(event) => updateForm({ ...form, port_from: event.target.value })} /></NetworkField>
+          <NetworkField id="rule-port-to" label="Port to" error={mutation.fields.port_to}><input id="rule-port-to" type="number" min={0} max={65535} value={usesPorts ? form.port_to : ""} disabled={disabled || !usesPorts} aria-invalid={!!mutation.fields.port_to} onChange={(event) => updateForm({ ...form, port_to: event.target.value })} /></NetworkField>
         </div>
         <div className="network-form-actions"><button type="button" className="network-button" disabled={disabled} onClick={resetEditor}>Cancel</button><button type="submit" className="network-button primary" disabled={disabled}>{mutation.pending ? "Menyimpan…" : editingId ? "Save Rule" : "Add Rule"}</button></div>
       </form>}

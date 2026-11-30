@@ -7,6 +7,9 @@ import { FiX } from "react-icons/fi";
 import type { Workload } from "@/lib/dashboard";
 import type { Ec2Data } from "./useEc2Resources";
 import { nameError } from "@/lib/network-contract";
+import { workloadAddressErrors } from "@/lib/configuration-guidance";
+import ConfigurationFeedback from "../configuration/ConfigurationFeedback";
+import { ResourceAssistanceProvider } from "../configuration/ResourceAssistance";
 
 type Action = "rename" | "attach" | "detach" | "delete";
 type MenuAction = Action | "remote";
@@ -179,10 +182,14 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
   const [name, setName] = useState(workload.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [validated, setValidated] = useState(false);
+  const selectedSubnet = data.subnets.find((row) => row.id === subnet);
+  const fields = action === "rename" ? { name: nameError(name), subnet_id: "", ip: "" }
+    : action === "attach" ? { name: "", ...workloadAddressErrors(selectedSubnet, ip, data.workloads) } : { name: "", subnet_id: "", ip: "" };
   useEffect(() => { ref.current?.showModal(); }, []);
 
   return (
-    <dialog
+    <ResourceAssistanceProvider scope={{ vpcId: selectedSubnet?.vpc_id, subnetId: selectedSubnet?.id, draft: { action, workloadId: workload.id, name, ip } }}><dialog
       ref={ref}
       className="console-dialog ec2-action-dialog"
       aria-labelledby="workload-action-title"
@@ -194,10 +201,11 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
         <h2 id="workload-action-title">{labels[action]} workload</h2>
         <button className="icon-button" aria-label="Close workload action" disabled={busy} onClick={onClose}><FiX /></button>
       </div>
-      <form onSubmit={async (event) => {
+      <form noValidate onSubmit={async (event) => {
         event.preventDefault();
         if (inFlight.current) return;
-        if (action === "rename" && nameError(name)) { setError(nameError(name)); return; }
+        setValidated(true);
+        if (Object.values(fields).some(Boolean)) return;
         inFlight.current = true;
         setBusy(true);
         setError("");
@@ -225,19 +233,25 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
           </p>
           {action === "rename" && <fieldset disabled={busy} className="ec2-attach-fields">
             <label htmlFor="workload-rename-name">Name <span aria-hidden="true">*</span></label>
-            <input id="workload-rename-name" value={name} required maxLength={100} onChange={(event) => setName(event.target.value)} aria-describedby="workload-rename-help" />
+            <ConfigurationFeedback id="workload-rename-name" label="Name" error={validated ? fields.name : undefined}>
+              <input id="workload-rename-name" value={name} required maxLength={100} onChange={(event) => { setName(event.target.value); setError(""); }} aria-describedby="workload-rename-help" />
+            </ConfigurationFeedback>
             <p id="workload-rename-help">Gunakan 1–100 karakter: huruf, angka, spasi, titik, garis bawah, atau tanda hubung.</p>
           </fieldset>}
           {action === "attach" && (
             <fieldset disabled={busy} className="ec2-attach-fields">
               <label htmlFor="workload-attach-subnet">Subnet <span aria-hidden="true">*</span></label>
-              <select id="workload-attach-subnet" value={subnet} required onChange={(event) => setSubnet(event.target.value)}>
+              <ConfigurationFeedback id="workload-attach-subnet" label="Subnet" resourceId={selectedSubnet?.id} error={validated ? fields.subnet_id : undefined}>
+              <select id="workload-attach-subnet" value={subnet} required onChange={(event) => { setSubnet(event.target.value); setError(""); }}>
                 <option value="">Select a subnet</option>
                 {data.subnets.map((row) => <option key={row.id} value={row.id}>{data.vpcs.find((vpc) => vpc.id === row.vpc_id)?.name ?? "VPC"} / {row.name} ({row.cidr})</option>)}
               </select>
+              </ConfigurationFeedback>
               {!data.subnets.length && <p className="ec2-field-error">Belum ada subnet. Buat subnet pada VPC terlebih dahulu.</p>}
               <label htmlFor="workload-attach-ip">Private IPv4 address <span>(optional)</span></label>
-              <input id="workload-attach-ip" placeholder="e.g. 10.0.1.10" value={ip} onChange={(event) => setIp(event.target.value)} aria-describedby="workload-attach-ip-help" />
+              <ConfigurationFeedback id="workload-attach-ip" label="Private IPv4 address" error={validated ? fields.ip : undefined}>
+                <input id="workload-attach-ip" placeholder="e.g. 10.0.1.10" value={ip} onChange={(event) => { setIp(event.target.value); setError(""); }} aria-describedby="workload-attach-ip-help" />
+              </ConfigurationFeedback>
               <p id="workload-attach-ip-help">Leave empty to let NETRA assign an IP address.</p>
             </fieldset>
           )}
@@ -248,6 +262,6 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
           <button type="submit" className={`ec2-button ${action === "delete" ? "danger" : "orange"}`} disabled={busy || (action === "attach" && !data.subnets.length)}>{busy ? "Processing…" : `${labels[action]} workload`}</button>
         </div>
       </form>
-    </dialog>
+    </dialog></ResourceAssistanceProvider>
   );
 }

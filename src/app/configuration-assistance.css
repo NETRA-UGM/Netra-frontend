@@ -1,0 +1,27 @@
+.configuration-control { position: relative; min-width: 0; width: 100%; }
+.configuration-control[data-invalid="true"] :is(input, select), .network-field .configuration-control[data-invalid="true"] :is(input, select) { border-color: #d91515; padding-right: 38px; }
+.configuration-control[data-invalid="true"] select, .network-field .configuration-control[data-invalid="true"] select { padding-right: 56px; }
+.configuration-control .configuration-error-indicator { position: absolute; top: 3px; right: 5px; display: grid; place-items: center; width: 24px; height: 24px; padding: 4px; border: 0; border-radius: 4px; background: white; cursor: pointer; }
+.configuration-control:has(select) .configuration-error-indicator { right: 26px; }
+.configuration-error-indicator:hover { background: #fff1f1; }
+.configuration-error-indicator:focus-visible, .configuration-feedback button:focus-visible { outline: 2px solid #0972d3; outline-offset: 2px; }
+.configuration-error-text { color: #b42318; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.configuration-feedback { min-width: 0; width: 100%; padding: 12px; border: 1px solid #9bc1ea; border-radius: 6px; background: #eaf1fb; color: #0f141a; font: 400 12px/1.6 Inter, Arial, sans-serif; overflow-wrap: anywhere; }
+.configuration-feedback-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.configuration-feedback-heading h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.configuration-feedback-heading button { display: grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 4px; border: 0; background: transparent; }
+.configuration-guidance > span, .configuration-diagnosis > span { color: #2f6db5; font-size: 10px; }
+.configuration-guidance p { margin: 4px 0; white-space: pre-line; }
+.configuration-feedback :is(ul,ol) { margin: 8px 0; padding-left: 18px; }
+.configuration-feedback ul { list-style: disc; }
+.configuration-feedback ol { list-style: decimal; }
+.configuration-feedback li + li { margin-top: 4px; }
+.configuration-diagnosis { margin-top: 10px; padding: 10px; border: 1px solid #9bc1ea; border-radius: 4px; background: white; }
+.configuration-diagnosis h4 { margin: 4px 0; font-size: 12px; font-weight: 600; }
+.configuration-diagnosis p { white-space: pre-line; }
+.configuration-diagnosis a { display: inline-flex; align-items: center; gap: 6px; color: #0972d3; font-weight: 600; }
+.configuration-feedback .configuration-refresh, .ec2-assistant-findings .configuration-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 7px 10px; border: 1px solid #8db8e8; border-radius: 4px; background: white; color: #0972d3; font-size: 11px; }
+.configuration-assistance-status { margin-top: 8px; color: #5f6b7a; font-size: 11px; }
+.configuration-help-summary { margin-block: 10px; padding: 10px; border: 1px solid #d5dbdb; border-radius: 4px; font-size: 11px; overflow-wrap: anywhere; }
+.network-help .configuration-feedback { margin-bottom: 12px; }
+@media (max-width: 760px) { .configuration-control .configuration-error-indicator { top: 7px; } }

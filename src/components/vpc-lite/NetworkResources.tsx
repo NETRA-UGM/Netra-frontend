@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { FiPlus, FiSearch } from "react-icons/fi";
-import { validateNetworkInput, type NetworkCollection, type NetworkStep } from "@/lib/network-contract";
-import { NetworkField, NetworkHeading, NetworkInfo, NetworkSelect } from "./NetworkUI";
+import { type NetworkCollection, type NetworkStep } from "@/lib/network-contract";
+import { NetworkHeading, NetworkInfo, NetworkSelect } from "./NetworkUI";
 import { useNetworkResources, type NetworkResourcesData } from "./useNetworkResources";
 import { useNetworkMutation } from "./useNetworkMutation";
 import VpcTable from "./VpcTable";
@@ -12,6 +12,7 @@ import ResourceDeleteDialog, { type DeletableResource } from "./ResourceDeleteDi
 import NetworkWorkloadDialog from "./NetworkWorkloadDialog";
 import { useNetworkRowMenu } from "./useNetworkRowMenu";
 import type { NetworkRowResource } from "@/lib/network-actions";
+import ResourceRenameForm from "./ResourceRenameForm";
 
 const labels: Record<NetworkCollection, string> = { vpcs: "Your VPCs", subnets: "Subnets", "route-tables": "Route Tables", "internet-gateways": "Internet Gateways", nacls: "Network ACLs" };
 const columns: Record<NetworkCollection, string[]> = { vpcs: ["Name", "IPv4 CIDR", "VPC ID"], subnets: ["Name", "VPC", "IPv4 CIDR", "Type", "Gateway IP", "Bridge"], "route-tables": ["Route Table ID", "VPC", "Subnet"], "internet-gateways": ["Gateway ID", "VPC", "Status"], nacls: ["Name", "VPC", "Subnet", "NACL ID"] };
@@ -33,7 +34,6 @@ export default function NetworkResources({ resource, initialQuery, initialVpcId 
   const [query, setQuery] = useState(initialQuery);
   const [vpcId, setVpcId] = useState(initialVpcId);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  const [renameName, setRenameName] = useState("");
   const [selected, setSelected] = useState<string[]>(() => initialVpcId ? [initialVpcId] : []);
   const [deleting, setDeleting] = useState<DeletableResource | null>(null);
   const [connection, setConnection] = useState<{ kind: "attach" | "detach"; resource: NetworkRowResource } | null>(null);
@@ -49,7 +49,7 @@ export default function NetworkResources({ resource, initialQuery, initialVpcId 
   const selectedIds = selected.filter((id) => data.vpcs.rows.some((row) => row.id === id));
   const rowMenu = useNetworkRowMenu({
     disabled: mutation.pending || mutation.uncertain || loading || !!error,
-    onRename: (row) => { mutation.clear(); setRenaming({ id: row.id, name: row.name }); setRenameName(row.name); requestAnimationFrame(() => document.getElementById("resource-rename")?.focus()); },
+    onRename: (row) => { mutation.clear(); setRenaming({ id: row.id, name: row.name }); requestAnimationFrame(() => document.getElementById("resource-rename")?.focus()); },
     onDelete: (row) => { mutation.clear(); setRenaming(null); setDeleting(row); },
     onConnection: (kind, row) => { mutation.clear(); setRenaming(null); setConnection({ kind, resource: row }); },
   });
@@ -63,17 +63,7 @@ export default function NetworkResources({ resource, initialQuery, initialVpcId 
       {mutation.error && <NetworkInfo tone="error">{mutation.error}</NetworkInfo>}
       {mutation.notice && <div role="status"><NetworkInfo tone="success">{mutation.notice}</NetworkInfo></div>}
       {mutation.uncertain && <NetworkInfo title="Periksa hasil perubahan"><button type="button" className="network-button" disabled={data.loading} onClick={() => void data.reload()}>Perbarui data</button><button type="button" className="network-button" disabled={data.loading} onClick={mutation.reviewed}>Saya sudah memeriksa hasil perubahan</button></NetworkInfo>}
-      {renaming && canRename && <form className="network-inline-form" noValidate onSubmit={async (event) => {
-        event.preventDefault();
-        if (current.loading || error) return;
-        const validation = validateNetworkInput("name", { name: renameName });
-        if (Object.keys(validation.errors).length) { mutation.invalid(validation.errors); return; }
-        await mutation.run(`${resource}/${renaming.id}`, "PATCH", validation.payload, "Nama resource berhasil diperbarui.", async () => { setRenaming(null); await data.reload(); });
-      }}>
-        <h3>Rename {renaming.name}</h3>
-        <NetworkField id="resource-rename" label="Name" required error={mutation.fields.name} hint="Gunakan 1–100 karakter: huruf, angka, spasi, titik, garis bawah, atau tanda hubung."><input id="resource-rename" maxLength={100} value={renameName} disabled={mutation.pending || mutation.uncertain} aria-invalid={!!mutation.fields.name} aria-describedby={mutation.fields.name ? "resource-rename-error" : "resource-rename-hint"} onChange={(event) => setRenameName(event.target.value)} /></NetworkField>
-        <div className="network-form-actions"><button type="button" className="network-button" disabled={mutation.pending} onClick={() => { setRenaming(null); mutation.clear(); }}>Cancel</button><button type="submit" className="network-button primary" disabled={mutation.pending || mutation.uncertain || current.loading || !!error}>{mutation.pending ? "Menyimpan…" : "Save Name"}</button></div>
-      </form>}
+      {renaming && canRename && <ResourceRenameForm key={renaming.id} path={`${resource}/${renaming.id}`} name={renaming.name} mutation={mutation} disabled={current.loading || !!error} onClose={() => setRenaming(null)} onSaved={data.reload} />}
       {data.vpcs.error && !current.error && resource !== "vpcs" && <NetworkInfo tone="error">Nama dan filter VPC belum dapat dimuat. Resource ditampilkan dengan ID yang tersedia.</NetworkInfo>}
       {!!vpcId && !data.vpcs.loading && !data.vpcs.error && !data.vpcs.rows.some((row) => row.id === vpcId) && <NetworkInfo tone="error">VPC yang dipilih sudah tidak tersedia. Ubah filter ke All VPCs.</NetworkInfo>}
       {resource === "vpcs" ? <VpcTable rows={data.vpcs.rows.filter((row) => !vpcId || row.id === vpcId)} query={query} onQueryChange={setQuery} loading={loading} error={error} selectedIds={selectedIds} busy={mutation.pending || mutation.uncertain} onToggle={(id) => setSelected((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id])} onToggleAll={(ids) => setSelected((previous) => ids.every((id) => previous.includes(id)) ? previous.filter((id) => !ids.includes(id)) : [...new Set([...previous, ...ids])])} menu={rowMenu} /> : <div className="network-table-scroll"><table className="network-table"><thead><tr>{columns[resource].map((column) => <th key={column}>{column}</th>)}<th>Actions</th></tr></thead><tbody>
