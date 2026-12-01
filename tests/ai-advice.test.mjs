@@ -23,7 +23,7 @@ function load(filename) {
   compiled._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename);
   return compiled.exports;
 }
-const { parseAdviceRequest, parseAiAdvice } = load(path.join(root, "src/lib/ai-advice.ts"));
+const { parseAdviceRequest, parseAiAdvice, summarizeAiAdvice } = load(path.join(root, "src/lib/ai-advice.ts"));
 const { POST } = load(path.join(root, "src/app/api/console/configuration-advice/route.ts"));
 const V = "11111111-1111-4111-8111-111111111111", S = "33333333-3333-4333-8333-333333333333";
 const input = { field: { id: "subnet-cidr", label: "IPv4 CIDR Block", value: "10.200.0.1/24", error: "CIDR harus dimulai pada alamat jaringan." }, scope: { vpcId: V, resourceType: "subnet", draft: { name: "public-a", cidr: "10.200.0.1/24", type: "public" } } };
@@ -128,6 +128,52 @@ test("unsaved VPC drafts can be analyzed; a subnet from another VPC is refused",
   const count = calls.length;
   assert.equal((await request({ ...input, scope: { ...input.scope, subnetId: "99999999-9999-4999-8999-999999999999" } })).status, 409);
   assert.equal(calls.length, count);
+});
+
+test("summarizeAiAdvice keeps short advice unchanged and truncates lengthy explanations or extra suggestions", () => {
+  const short = summarizeAiAdvice({
+    title: "Subnet belum dipilih",
+    explanation: "Pilih subnet dalam VPC aktif.",
+    suggestions: ["Pilih subnet public-a.", "Pastikan Internet Gateway aktif."],
+  });
+  assert.equal(short.truncated, false);
+  assert.equal(short.explanation, "Pilih subnet dalam VPC aktif.");
+  assert.deepEqual(short.suggestions, ["Pilih subnet public-a.", "Pastikan Internet Gateway aktif."]);
+
+  const long = summarizeAiAdvice({
+    title: "Analisis CIDR panjang",
+    explanation: "Kalimat pertama menjelaskan masalah. Kalimat kedua memberi alasan utama. Kalimat ketiga seharusnya disembunyikan saat mode ringkas.",
+    suggestions: [
+      "Langkah pertama yang ringkas.",
+      "Langkah kedua yang cukup panjang sehingga harus dipotong rapi pada batas kata sebelum melewati seratus sepuluh karakter di panel.",
+      "Langkah ketiga tidak langsung ditampilkan.",
+    ],
+  });
+  assert.equal(long.truncated, true);
+  assert.equal(long.explanation, "Kalimat pertama menjelaskan masalah. Kalimat kedua memberi alasan utama.");
+  assert.equal(long.suggestions.length, 2);
+  assert.equal(long.suggestions[0], "Langkah pertama yang ringkas.");
+  assert.ok(long.suggestions[1].endsWith("…"));
+  assert.ok(long.suggestions[1].length <= 111);
+
+  const modelSummarized = parseAiAdvice({
+    title: "IGW belum aktif",
+    summary: {
+      explanation: "Subnet public belum terhubung ke IGW aktif.",
+      suggestions: ["Aktifkan IGW dan rute default 0.0.0.0/0."],
+    },
+    explanation: "Subnet public-a berada di vpc-lab yang belum memiliki Internet Gateway berstatus active. Selain itu route table belum mengarah ke igw.",
+    suggestions: [
+      "Buat Internet Gateway baru di vpc-lab.",
+      "Tambahkan rute 0.0.0.0/0 ke target igw.",
+      "Pastikan NACL tidak memblokir port workload.",
+    ],
+  });
+  const summarized = summarizeAiAdvice(modelSummarized);
+  assert.equal(summarized.truncated, true);
+  assert.equal(summarized.explanation, "Subnet public belum terhubung ke IGW aktif.");
+  assert.deepEqual(summarized.suggestions, ["Aktifkan IGW dan rute default 0.0.0.0/0."]);
+  assert.throws(() => parseAiAdvice({ title: "X", explanation: "X", suggestions: [], summary: { explanation: "S", suggestions: [123] } }));
 });
 
 test.after(() => {
