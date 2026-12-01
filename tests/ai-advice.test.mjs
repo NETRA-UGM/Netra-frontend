@@ -155,6 +155,25 @@ test("summarizeAiAdvice keeps short advice unchanged and truncates lengthy expla
   assert.equal(long.suggestions[0], "Langkah pertama yang ringkas.");
   assert.ok(long.suggestions[1].endsWith("…"));
   assert.ok(long.suggestions[1].length <= 111);
+
+  const modelSummarized = parseAiAdvice({
+    title: "IGW belum aktif",
+    summary: {
+      explanation: "Subnet public belum terhubung ke IGW aktif.",
+      suggestions: ["Aktifkan IGW dan rute default 0.0.0.0/0."],
+    },
+    explanation: "Subnet public-a berada di vpc-lab yang belum memiliki Internet Gateway berstatus active. Selain itu route table belum mengarah ke igw.",
+    suggestions: [
+      "Buat Internet Gateway baru di vpc-lab.",
+      "Tambahkan rute 0.0.0.0/0 ke target igw.",
+      "Pastikan NACL tidak memblokir port workload.",
+    ],
+  });
+  const summarized = summarizeAiAdvice(modelSummarized);
+  assert.equal(summarized.truncated, true);
+  assert.equal(summarized.explanation, "Subnet public belum terhubung ke IGW aktif.");
+  assert.deepEqual(summarized.suggestions, ["Aktifkan IGW dan rute default 0.0.0.0/0."]);
+  assert.throws(() => parseAiAdvice({ title: "X", explanation: "X", suggestions: [], summary: { explanation: "S", suggestions: [123] } }));
 });
 
 test.after(() => {
