@@ -16,10 +16,14 @@
 .configuration-feedback ul { list-style: disc; }
 .configuration-feedback ol { list-style: decimal; }
 .configuration-feedback li + li { margin-top: 4px; }
-.configuration-diagnosis { margin-top: 10px; padding: 10px; border: 1px solid #9bc1ea; border-radius: 4px; background: white; }
+.configuration-diagnosis { margin-top: 10px; padding: 10px; border: 1px solid #9bc1ea; border-radius: 4px; background: white; font-size: 11px; line-height: 1.5; }
 .configuration-diagnosis h4 { margin: 4px 0; font-size: 12px; font-weight: 600; }
-.configuration-diagnosis p { white-space: pre-line; }
+.configuration-diagnosis p { margin: 0; white-space: pre-line; }
+.configuration-diagnosis ol { margin: 6px 0 0; padding-left: 16px; list-style: decimal; }
+.configuration-diagnosis li + li { margin-top: 3px; }
 .configuration-diagnosis a { display: inline-flex; align-items: center; gap: 6px; color: #0972d3; font-weight: 600; }
+.configuration-advice-toggle { display: inline-flex; align-items: center; margin-top: 8px; padding: 0; border: 0; background: transparent; color: #0972d3; font-size: 11px; font-weight: 600; cursor: pointer; }
+.configuration-advice-toggle:hover { text-decoration: underline; }
 .configuration-feedback .configuration-refresh, .ec2-assistant-findings .configuration-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 7px 10px; border: 1px solid #8db8e8; border-radius: 4px; background: white; color: #0972d3; font-size: 11px; }
 .configuration-assistance-status { margin-top: 8px; color: #5f6b7a; font-size: 11px; }
 .configuration-help-summary { margin-block: 10px; padding: 10px; border: 1px solid #d5dbdb; border-radius: 4px; font-size: 11px; overflow-wrap: anywhere; }
