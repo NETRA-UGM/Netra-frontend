@@ -18,6 +18,6 @@ export default function ConfigurationField({ id, field, label, issue, expanded, 
         <Image src="/ec2-lite/assistance/error.svg" alt="" width={16} height={16} unoptimized />
       </button>}
     </div>
-    {issue && <span id={`${id}-error`} className="ec2-field-error" role="status">{issue.title}</span>}
+    {issue && <div className="configuration-field-notice"><span id={`${id}-error`} className="ec2-field-error" role="status">{issue.title}</span><button type="button" className="configuration-show-advice" aria-controls="configuration-assistant" aria-expanded={expanded} onClick={() => onOpen(field)}>Lihat saran AI</button></div>}
   </div>;
 }

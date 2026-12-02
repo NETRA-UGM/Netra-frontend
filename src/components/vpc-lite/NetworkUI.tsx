@@ -35,13 +35,13 @@ export function NetworkInfo({ title, children, tone = "info" }: { title?: string
   </div>;
 }
 
-export function NetworkField({ id, label, hint, error, required, children, resourceId }: {
-  id: string; label: string; hint?: string; error?: string; required?: boolean; children: ReactNode; resourceId?: string;
+export function NetworkField({ id, label, hint, error, required, children, resourceId, onApply }: {
+  id: string; label: string; hint?: string; error?: string; required?: boolean; children: ReactNode; resourceId?: string; onApply?: (value: string) => void | boolean;
 }) {
   return <div className="network-field">
     <label htmlFor={id}>{label}{required && <span className="network-required"> *</span>}</label>
     {hint && <small id={`${id}-hint`}>{hint}</small>}
-    <ConfigurationFeedback id={id} label={label} hint={hint} error={error} resourceId={resourceId}>{children}</ConfigurationFeedback>
+    <ConfigurationFeedback id={id} label={label} hint={hint} error={error} resourceId={resourceId} onApply={onApply}>{children}</ConfigurationFeedback>
   </div>;
 }
 

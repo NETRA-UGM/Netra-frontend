@@ -6,7 +6,7 @@ export class QwenAdviceError extends Error {
   constructor(message: string, public status = 502) { super(message); }
 }
 
-export async function requestQwenAdvice(input: AiAdviceRequest, context: unknown, signal: AbortSignal) {
+export async function requestQwenAdvice(input: AiAdviceRequest, context: unknown, signal: AbortSignal, correctionRequested = false) {
   const apiKey = process.env.QWEN_API_KEY?.trim();
   const model = process.env.QWEN_MODEL?.trim();
   const base = process.env.QWEN_BASE_URL?.trim();
@@ -18,7 +18,7 @@ export async function requestQwenAdvice(input: AiAdviceRequest, context: unknown
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model, stream: false, reasoning_effort: "low", max_tokens: 1600,
-      messages: [{ role: "system", content: adviceSystemPrompt }, { role: "user", content: JSON.stringify({ request: input, resources: context }) }],
+      messages: [{ role: "system", content: adviceSystemPrompt + (correctionRequested ? '\nPengguna telah menekan Bantuan AI untuk memperbaiki field aktif. Berikan correction.value yang bisa langsung dipasang pada field tersebut, bukan hanya langkah dalam teks. Isi correction dengan nilai pengganti valid yang mempertahankan maksud input. Jika tidak ada perubahan field yang valid, gunakan correction:null dan jelaskan kendalanya secara spesifik pada summary.explanation.' : "") }, { role: "user", content: JSON.stringify({ request: input, resources: context, correctionRequested }) }],
     }),
     cache: "no-store", redirect: "error", signal,
   });

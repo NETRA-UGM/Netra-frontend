@@ -1,5 +1,6 @@
 "use client";
 
+import { subnetAllocation } from "@/lib/subnet-allocation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
@@ -35,6 +36,7 @@ export default function VpcBuilder({ step, initialVpcId, initialTargetId }: { st
   const [subnetCidr, setSubnetCidr] = useState("");
   const [subnetType, setSubnetType] = useState<"public" | "private">("public");
   const [cidrTouched, setCidrTouched] = useState(false);
+  const [aiNotice, setAiNotice] = useState("");
   const [recentSubnet, setRecentSubnet] = useState<NetworkSubnet | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -47,7 +49,10 @@ export default function VpcBuilder({ step, initialVpcId, initialTargetId }: { st
   const nacls = data.nacls.rows.filter((row) => subnets.some((subnet) => subnet.id === row.subnet_id));
   const disabled = mutation.pending || mutation.uncertain || navigating;
   const canSelect = !disabled && !data.vpcs.loading && !data.vpcs.error;
-  const subnetError = mutation.fields.cidr || (cidrTouched && vpc ? subnetCidrError(subnetCidr.trim(), vpc.cidr, subnets) : "");
+  const cidrIssue = mutation.fields.cidr || (cidrTouched && vpc ? subnetCidrError(subnetCidr.trim(), vpc.cidr, subnets) : "");
+  const subnetError = cidrIssue && vpc && !data.subnets.loading && !data.subnets.error && subnetAllocation(vpc.cidr, subnets, subnetCidr).status === "full"
+    ? `Seluruh rentang ${vpc.cidr} sudah digunakan. Tidak ada CIDR kosong untuk subnet baru di VPC ini.`
+    : cidrIssue;
   const nextStep = networkSteps[networkSteps.indexOf(step) + 1];
   function href(target: NetworkStep, selectedId = vpcId) {
     const query = new URLSearchParams({ step: target });
@@ -60,8 +65,17 @@ export default function VpcBuilder({ step, initialVpcId, initialTargetId }: { st
     startNavigation(() => router.push(href(target, selectedId), { scroll: false }));
   }
   function selectVpc(value: string) {
-    setRecentSubnet(null); setCompleted({}); setCidrTouched(false); mutation.clear();
+    setAiNotice("");
+    setRecentSubnet(null); setCompleted({}); setCidrTouched(!!subnetCidr.trim()); mutation.clear();
     startNavigation(() => router.replace(href(step, value), { scroll: false }));
+  }
+  function applySubnetCorrection(value: string) {
+    if (disabled || data.subnets.loading || data.subnets.error || data.vpcs.loading || data.vpcs.error) return false;
+    if (!vpc || subnetCidrError(value, vpc.cidr, subnets)) return false;
+    setSubnetCidr(value); setCidrTouched(true); setRecentSubnet(null);
+    mutation.revalidate({ name: nameError(subnetName) });
+    setAiNotice(`AI memperbaiki CIDR menjadi ${value}.`);
+    return true;
   }
   function returnToFirstStep() {
     if (mutation.pending || navigating) return;
@@ -109,7 +123,7 @@ export default function VpcBuilder({ step, initialVpcId, initialTargetId }: { st
       setCompleted((previous) => ({ ...previous, "internet-gateways": true })); await data.reload();
     });
   }
-  const vpcSelector = <NetworkField id="selected-vpc" label="VPC" required error={mutation.fields.vpc_id || (!!vpcId && !vpc && !data.vpcs.loading && !data.vpcs.error ? "VPC ini sudah tidak tersedia. Pilih VPC kembali." : undefined)} hint="Resource berikutnya mengikuti VPC yang dipilih.">
+  const vpcSelector = <NetworkField onApply={selectVpc} id="selected-vpc" label="VPC" required error={mutation.fields.vpc_id || (!!vpcId && !vpc && !data.vpcs.loading && !data.vpcs.error ? "VPC ini sudah tidak tersedia. Pilih VPC kembali." : undefined)} hint="Resource berikutnya mengikuti VPC yang dipilih.">
     <NetworkSelect id="selected-vpc" value={vpc?.id ?? ""} disabled={!canSelect} onChange={(event) => selectVpc(event.target.value)}>
       <option value="">{data.vpcs.loading ? "Memuat VPC…" : "Select a VPC"}</option>
       {vpcs.map((row) => <option key={row.id} value={row.id}>{row.name} ({row.cidr})</option>)}
@@ -126,8 +140,8 @@ export default function VpcBuilder({ step, initialVpcId, initialTargetId }: { st
         <fieldset className="network-radio-group"><legend>Resources to create</legend><p>Pilih VPC saja atau lanjutkan konfigurasi resource pendukung setelah VPC dibuat.</p>
           <div className="network-radio-tiles">{([['only', 'VPC only', 'Buat VPC terlebih dahulu.'], ['more', 'VPC and more', 'Lanjutkan ke subnet, routes, internet gateway, dan NACL.']] as const).map(([value, label, hint]) => <label key={value} data-selected={mode === value}><input type="radio" name="vpc-mode" value={value} checked={mode === value} disabled={disabled} onChange={() => setMode(value)} /><span><strong>{label}</strong><small>{hint}</small></span></label>)}</div>
         </fieldset>
-        <NetworkField id="vpc-name" label="VPC Name" required hint="Nama VPC yang akan disimpan pada NETRA." error={mutation.fields.name}><input id="vpc-name" maxLength={100} value={name} placeholder="netra-lab" disabled={disabled} aria-invalid={!!mutation.fields.name} aria-describedby={mutation.fields.name ? "vpc-name-error" : "vpc-name-hint"} onChange={(event) => { setName(event.target.value); mutation.revalidate({ name: nameError(event.target.value), cidr: cidrError(cidr.trim()) }); }} /></NetworkField>
-        <NetworkField id="vpc-cidr" label="IPv4 CIDR block" required hint="Rentang alamat VPC, misalnya 10.0.0.0/16." error={mutation.fields.cidr}><input id="vpc-cidr" value={cidr} placeholder="10.0.0.0/16" disabled={disabled} aria-invalid={!!mutation.fields.cidr} aria-describedby={mutation.fields.cidr ? "vpc-cidr-error" : "vpc-cidr-hint"} onChange={(event) => { setCidr(event.target.value); mutation.revalidate({ name: nameError(name), cidr: cidrError(event.target.value.trim()) }); }} /></NetworkField>
+        <NetworkField onApply={(value) => { setName(value); mutation.revalidate({ name: nameError(value), cidr: cidrError(cidr.trim()) }, ["name"]); }} id="vpc-name" label="VPC Name" required hint="Nama VPC yang akan disimpan pada NETRA." error={mutation.fields.name}><input id="vpc-name" maxLength={100} value={name} placeholder="netra-lab" disabled={disabled} aria-invalid={!!mutation.fields.name} aria-describedby={mutation.fields.name ? "vpc-name-error" : "vpc-name-hint"} onChange={(event) => { setName(event.target.value); mutation.revalidate({ name: nameError(event.target.value), cidr: cidrError(cidr.trim()) }, ["name"]); }} /></NetworkField>
+        <NetworkField onApply={(value) => { setCidr(value); mutation.revalidate({ name: nameError(name), cidr: cidrError(value.trim()) }, ["cidr"]); }} id="vpc-cidr" label="IPv4 CIDR block" required hint="Rentang alamat VPC, misalnya 10.0.0.0/16." error={mutation.fields.cidr}><input id="vpc-cidr" value={cidr} placeholder="10.0.0.0/16" disabled={disabled} aria-invalid={!!mutation.fields.cidr} aria-describedby={mutation.fields.cidr ? "vpc-cidr-error" : "vpc-cidr-hint"} onChange={(event) => { setCidr(event.target.value); mutation.revalidate({ name: nameError(name), cidr: cidrError(event.target.value.trim()) }, ["cidr"]); }} /></NetworkField>
         <p className="network-muted">Konfigurasi ini menggunakan IPv4. Setiap resource disimpan lewat langkahnya masing-masing.</p>
         <button type="button" className="network-text-link" disabled={disabled} onClick={() => navigate("subnets", "")}>Gunakan VPC yang sudah ada</button>
       </>}
@@ -145,15 +159,16 @@ export default function VpcBuilder({ step, initialVpcId, initialTargetId }: { st
 
     if (step === "subnets") return <form id="network-step-form" className="network-form-card network-section-body" onSubmit={createSubnet} noValidate>
       <h2>1. VPC Configuration</h2>
-      <div className="network-vpc-facts"><NetworkField id="selected-vpc" label="Selected VPC"><NetworkSelect id="selected-vpc" value={vpc.id} disabled={!canSelect} onChange={(event) => selectVpc(event.target.value)}>{vpcs.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</NetworkSelect></NetworkField><div><span>IPv4 CIDR</span><strong>{vpc.cidr}</strong></div></div>
+      <div className="network-vpc-facts"><NetworkField onApply={selectVpc} id="selected-vpc" label="Selected VPC"><NetworkSelect id="selected-vpc" value={vpc.id} disabled={!canSelect} onChange={(event) => selectVpc(event.target.value)}>{vpcs.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</NetworkSelect></NetworkField><div><span>IPv4 CIDR</span><strong>{vpc.cidr}</strong></div></div>
       <h2>2. Subnet Configuration</h2>
       {recentSubnet && <NetworkInfo tone="success" title="Subnet tersimpan">{recentSubnet.name} ({recentSubnet.cidr}) — {recentSubnet.type}</NetworkInfo>}
       <div className="network-subnet-layout">
         <div className="network-subnet-card">
           <fieldset className="network-radio-group"><legend>Subnet Type</legend><div className="network-type-options">{(["public", "private"] as const).map((type) => <label key={type}><input type="radio" name="subnet-type" checked={subnetType === type} disabled={disabled} onChange={() => setSubnetType(type)} />{type === "public" ? "Public Subnet" : "Private Subnet"}</label>)}</div></fieldset>
           <p className="network-muted">{subnetType === "public" ? "Untuk workload dengan jalur jaringan keluar sesuai konfigurasi routing." : "Untuk workload internal sesuai konfigurasi jaringan."}</p>
-          <NetworkField id="subnet-name" label="Subnet Name" required error={mutation.fields.name}><input id="subnet-name" value={subnetName} maxLength={100} placeholder={subnetType === "public" ? "public-a" : "private-a"} disabled={disabled} aria-invalid={!!mutation.fields.name} onChange={(event) => { setSubnetName(event.target.value); setRecentSubnet(null); mutation.revalidate({ name: nameError(event.target.value), cidr: subnetCidrError(subnetCidr.trim(), vpc.cidr, subnets) }); }} /></NetworkField>
-          <NetworkField id="subnet-cidr" label="IPv4 CIDR Block" required error={subnetError || undefined}><input id="subnet-cidr" value={subnetCidr} placeholder="10.0.1.0/24" disabled={disabled} aria-invalid={!!subnetError} aria-describedby={subnetError ? "subnet-cidr-error" : undefined} onBlur={() => setCidrTouched(true)} onChange={(event) => { setSubnetCidr(event.target.value); setRecentSubnet(null); mutation.revalidate({ name: nameError(subnetName), cidr: subnetCidrError(event.target.value.trim(), vpc.cidr, subnets) }); }} /></NetworkField>
+          <NetworkField onApply={(value) => { setSubnetName(value); setRecentSubnet(null); mutation.revalidate({ name: nameError(value), cidr: subnetCidrError(subnetCidr.trim(), vpc.cidr, subnets) }, ["name"]); }} id="subnet-name" label="Subnet Name" required error={mutation.fields.name}><input id="subnet-name" value={subnetName} maxLength={100} placeholder={subnetType === "public" ? "public-a" : "private-a"} disabled={disabled} aria-invalid={!!mutation.fields.name} onChange={(event) => { setSubnetName(event.target.value); setRecentSubnet(null); mutation.revalidate({ name: nameError(event.target.value), cidr: subnetCidrError(subnetCidr.trim(), vpc.cidr, subnets) }, ["name"]); }} /></NetworkField>
+          <NetworkField onApply={applySubnetCorrection} id="subnet-cidr" label="IPv4 CIDR Block" required error={subnetError || undefined}><input id="subnet-cidr" value={subnetCidr} placeholder="10.0.1.0/24" disabled={disabled} aria-invalid={!!subnetError} aria-describedby={subnetError ? "subnet-cidr-error" : undefined} onBlur={() => setCidrTouched(true)} onChange={(event) => { setAiNotice(""); setSubnetCidr(event.target.value); setCidrTouched(true); setRecentSubnet(null); mutation.revalidate({ name: nameError(subnetName), cidr: subnetCidrError(event.target.value.trim(), vpc.cidr, subnets) }, ["cidr"]); }} /></NetworkField>
+          {aiNotice && <p className="configuration-correction-success" role="status">{aiNotice}</p>}
           <div><strong className="network-label">Routing and NAT</strong><p className="network-muted">Periksa route table setelah subnet dibuat. NAT Gateway belum tersedia.</p></div>
         </div>
         <div className="network-subnet-tags"><div className="network-section-heading"><div><h3>Tags</h3><p className="network-muted">Metadata resource belum tersedia.</p></div><button type="button" className="network-button primary" disabled title="Penyimpanan tag belum tersedia"><FiPlus /> Add Tag</button></div><table className="network-table"><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td colSpan={2}>Layanan belum menyediakan data tag.</td></tr></tbody></table></div>

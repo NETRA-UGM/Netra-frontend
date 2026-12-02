@@ -15,8 +15,8 @@ export function useNetworkMutation() {
   const [uncertain, setUncertain] = useState(false);
   function clear() { setError(""); setFields({}); setNotice(""); }
   function invalid(errors: FieldErrors) { setFields(errors); setError("Periksa field yang ditandai."); setNotice(""); }
-  function revalidate(errors: FieldErrors) {
-    setFields((previous) => Object.fromEntries(Object.keys(previous).filter((key) => errors[key]).map((key) => [key, errors[key]])));
+  function revalidate(errors: FieldErrors, touched: string[] = []) {
+    setFields((previous) => Object.fromEntries([...new Set([...Object.keys(previous), ...touched])].filter((key) => errors[key]).map((key) => [key, errors[key]])));
     if (!Object.values(errors).some(Boolean)) setError((previous) => previous === "Periksa field yang ditandai." ? "" : previous);
   }
   async function run<T>(path: string, method: string, payload: unknown, success: string, onSuccess: (value: T) => void | Promise<void>, namespace: "network" | "console" = "network") {

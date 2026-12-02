@@ -7,12 +7,14 @@ import type { ConfigurationField, ConfigurationIssue } from "@/lib/configuration
 import type { Subnet, Vpc } from "@/lib/dashboard";
 import { useAiConfigurationAdvice } from "../configuration/useAiConfigurationAdvice";
 import AiAdviceContent from "../configuration/AiAdviceContent";
+import AiCorrectionButton from "../configuration/AiCorrectionButton";
 
 const fieldLabels: Record<ConfigurationField, string> = { name: "Workload name", vpc: "VPC", subnet: "Subnet", gateway: "Internet Gateway" };
 
-export default function ConfigurationAssistant({ issues, activeField, vpc, subnet, name, onClose, onSelect }: {
+export default function ConfigurationAssistant({ issues, activeField, vpc, subnet, name, onClose, onSelect, onApply, disabled }: {
   issues: ConfigurationIssue[]; activeField: ConfigurationField | null; vpc?: Vpc; subnet?: Subnet;
   name: string; onClose: () => void; onSelect: (field: ConfigurationField) => void;
+  onApply: (field: ConfigurationField, value: string, previousValue: string) => boolean; disabled: boolean;
 }) {
   const [question, setQuestion] = useState<string | undefined>();
   const current = issues.filter((issue) => !activeField || issue.field === activeField);
@@ -38,6 +40,7 @@ export default function ConfigurationAssistant({ issues, activeField, vpc, subne
       {activeField && <div className="ec2-assistant-context">Saran untuk <strong>{fieldLabels[activeField]}</strong></div>}
       <div className="ec2-assistant-findings">
         <AiAdviceContent advice={analysis.advice} loading={analysis.loading} error={analysis.error} onRefresh={analysis.reload} />
+        <AiCorrectionButton advice={analysis.advice} disabled={disabled} value={field?.value ?? ""} onApply={activeField ? (value, previousValue) => onApply(activeField, value, previousValue) : undefined} onRequest={analysis.requestCorrection} />
       </div>
       {issues.some((issue) => issue.field !== activeField) && <div className="ec2-assistant-other">{[...new Set(issues.map((issue) => issue.field))].filter((field) => field !== activeField).map((field) => <button type="button" key={field} onClick={() => onSelect(field)}>Periksa {fieldLabels[field]}</button>)}</div>}
       {help.map((prompt) => <button type="button" key={prompt} aria-expanded={question === prompt} aria-controls="configuration-assistant" onClick={() => setQuestion(question === prompt ? undefined : prompt)}>

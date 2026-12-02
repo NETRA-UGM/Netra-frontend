@@ -183,6 +183,7 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [validated, setValidated] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const selectedSubnet = data.subnets.find((row) => row.id === subnet);
   const fields = action === "rename" ? { name: nameError(name), subnet_id: "", ip: "" }
     : action === "attach" ? { name: "", ...workloadAddressErrors(selectedSubnet, ip, data.workloads) } : { name: "", subnet_id: "", ip: "" };
@@ -233,24 +234,24 @@ function ActionDialog({ action, workload, data, onClose, onSuccess }: {
           </p>
           {action === "rename" && <fieldset disabled={busy} className="ec2-attach-fields">
             <label htmlFor="workload-rename-name">Name <span aria-hidden="true">*</span></label>
-            <ConfigurationFeedback id="workload-rename-name" label="Name" error={validated ? fields.name : undefined}>
-              <input id="workload-rename-name" value={name} required maxLength={100} onChange={(event) => { setName(event.target.value); setError(""); }} aria-describedby="workload-rename-help" />
+            <ConfigurationFeedback onApply={(value) => { setName(value); setTouched((previous) => ({ ...previous, name: true })); setError(""); }} id="workload-rename-name" label="Name" error={validated || touched.name ? fields.name : undefined}>
+              <input id="workload-rename-name" value={name} required maxLength={100} onChange={(event) => { setName(event.target.value); setTouched((previous) => ({ ...previous, name: true })); setError(""); }} aria-describedby="workload-rename-help" />
             </ConfigurationFeedback>
             <p id="workload-rename-help">Gunakan 1–100 karakter: huruf, angka, spasi, titik, garis bawah, atau tanda hubung.</p>
           </fieldset>}
           {action === "attach" && (
             <fieldset disabled={busy} className="ec2-attach-fields">
               <label htmlFor="workload-attach-subnet">Subnet <span aria-hidden="true">*</span></label>
-              <ConfigurationFeedback id="workload-attach-subnet" label="Subnet" resourceId={selectedSubnet?.id} error={validated ? fields.subnet_id : undefined}>
-              <select id="workload-attach-subnet" value={subnet} required onChange={(event) => { setSubnet(event.target.value); setError(""); }}>
+              <ConfigurationFeedback onApply={(value) => { setSubnet(value); setTouched((previous) => ({ ...previous, subnet_id: true })); setError(""); }} id="workload-attach-subnet" label="Subnet" resourceId={selectedSubnet?.id} error={validated || touched.subnet_id ? fields.subnet_id : undefined}>
+              <select id="workload-attach-subnet" value={subnet} required onChange={(event) => { setSubnet(event.target.value); setTouched((previous) => ({ ...previous, subnet_id: true })); setError(""); }}>
                 <option value="">Select a subnet</option>
                 {data.subnets.map((row) => <option key={row.id} value={row.id}>{data.vpcs.find((vpc) => vpc.id === row.vpc_id)?.name ?? "VPC"} / {row.name} ({row.cidr})</option>)}
               </select>
               </ConfigurationFeedback>
               {!data.subnets.length && <p className="ec2-field-error">Belum ada subnet. Buat subnet pada VPC terlebih dahulu.</p>}
               <label htmlFor="workload-attach-ip">Private IPv4 address <span>(optional)</span></label>
-              <ConfigurationFeedback id="workload-attach-ip" label="Private IPv4 address" error={validated ? fields.ip : undefined}>
-                <input id="workload-attach-ip" placeholder="e.g. 10.0.1.10" value={ip} onChange={(event) => { setIp(event.target.value); setError(""); }} aria-describedby="workload-attach-ip-help" />
+              <ConfigurationFeedback onApply={(value) => { setIp(value); setTouched((previous) => ({ ...previous, ip: true })); setError(""); }} id="workload-attach-ip" label="Private IPv4 address" error={validated || touched.ip ? fields.ip : undefined}>
+                <input id="workload-attach-ip" placeholder="e.g. 10.0.1.10" value={ip} onChange={(event) => { setIp(event.target.value); setTouched((previous) => ({ ...previous, ip: true })); setError(""); }} aria-describedby="workload-attach-ip-help" />
               </ConfigurationFeedback>
               <p id="workload-attach-ip-help">Leave empty to let NETRA assign an IP address.</p>
             </fieldset>
