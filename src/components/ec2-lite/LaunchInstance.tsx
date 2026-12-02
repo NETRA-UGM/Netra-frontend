@@ -18,6 +18,7 @@ import { localConfigurationIssues, type ConfigurationField as Field } from "@/li
 import { useConfigurationAssistance } from "../configuration/useConfigurationAssistance";
 import ConfigurationField from "./ConfigurationField";
 import ConfigurationAssistant from "./ConfigurationAssistant";
+import { nameError } from "@/lib/network-contract";
 
 export default function LaunchInstance() {
   const { data, loading, error, reload } = useEc2Resources();
@@ -32,11 +33,12 @@ export default function LaunchInstance() {
     null,
   );
   const [checked, setChecked] = useState<Partial<Record<Field, boolean>>>({});
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(true);
   const [activeField, setActiveField] = useState<Field | null>(null);
   const [creationUncertain, setCreationUncertain] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const busy = useRef(false);
+  const focusAssistance = useRef(false);
   const selectedVpc = data.vpcs.find((vpc) => vpc.id === vpcId);
   const subnets = data.subnets.filter((subnet) => subnet.vpc_id === vpcId);
   const selectedSubnet = subnets.find((subnet) => subnet.id === subnetId);
@@ -52,15 +54,28 @@ export default function LaunchInstance() {
   const vpcIssue = issues.find((issue) => issue.field === "vpc");
   const subnetIssue = issues.find((issue) => issue.field === "subnet");
   const gatewayIssue = issues.find((issue) => issue.field === "gateway");
+  const assistantField = activeField ?? issues[0]?.field ?? null;
   const review = reviewOpen;
-  function openAssistance(field: Field) { setActiveField(field); setReviewOpen(true); }
+  function openAssistance(field: Field) { focusAssistance.current = true; setActiveField(field); setReviewOpen(true); }
   function checkField(field: Field) { setChecked((value) => ({ ...value, [field]: true })); }
+  function applyCorrection(field: Field, value: string, previousValue: string) {
+    if (pending || loading || error || creationUncertain || busy.current) return false;
+    const current = field === "name" ? name : field === "vpc" ? vpcId : subnetId;
+    if (current !== previousValue) return false;
+    if (field === "name" && !created && !nameError(value)) setName(value);
+    else if (field === "vpc" && data.vpcs.some((row) => row.id === value)) { setVpcId(value); setSubnetId(""); }
+    else if (field === "subnet" && subnets.some((row) => row.id === value)) setSubnetId(value);
+    else return false;
+    checkField(field);
+    return true;
+  }
 
   useEffect(() => {
-    if (review && window.matchMedia("(max-width: 760px)").matches) {
+    if (review && focusAssistance.current && window.matchMedia("(max-width: 760px)").matches) {
       document.getElementById("configuration-assistant")?.scrollIntoView({ block: "start" });
       document.getElementById("configuration-assistant-title")?.focus({ preventScroll: true });
     }
+    focusAssistance.current = false;
   }, [review, activeField]);
 
   async function send(path: string, body: object) {
@@ -219,7 +234,7 @@ export default function LaunchInstance() {
                 autoComplete="off"
                 maxLength={100}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => { setName(event.target.value); checkField("name"); if (nameError(event.target.value)) { setActiveField("name"); setReviewOpen(true); } }}
                 onBlur={() => checkField("name")}
                 readOnly={!!created}
                 disabled={pending}
@@ -255,6 +270,7 @@ export default function LaunchInstance() {
                   aria-describedby={vpcIssue ? "workload-vpc-error" : undefined}
                   onBlur={() => checkField("vpc")}
                   onChange={(event) => {
+                    checkField("vpc");
                     setVpcId(event.target.value);
                     setSubnetId("");
                   }}
@@ -281,7 +297,7 @@ export default function LaunchInstance() {
                   aria-invalid={!!subnetIssue}
                   aria-describedby={subnetIssue ? "workload-subnet-error" : undefined}
                   onBlur={() => checkField("subnet")}
-                  onChange={(event) => setSubnetId(event.target.value)}
+                  onChange={(event) => { setSubnetId(event.target.value); checkField("subnet"); }}
                 >
                   <option value="">Select a subnet</option>
                   {subnets.map((subnet) => (
@@ -390,7 +406,7 @@ export default function LaunchInstance() {
                 ))}
               </dl>
             </section>
-            <ConfigurationAssistant key={activeField ?? "general"} issues={issues} activeField={activeField} vpc={selectedVpc} subnet={selectedSubnet} name={name} onClose={() => { setReviewOpen(false); setActiveField(null); }} onSelect={openAssistance} />
+            <ConfigurationAssistant key={assistantField ?? "general"} issues={issues} activeField={assistantField} vpc={selectedVpc} subnet={selectedSubnet} name={name} disabled={pending || loading || !!error || creationUncertain || (assistantField === "name" && !!created)} onApply={applyCorrection} onClose={() => { setReviewOpen(false); setActiveField(null); }} onSelect={openAssistance} />
           </aside>
         )}
       </div>

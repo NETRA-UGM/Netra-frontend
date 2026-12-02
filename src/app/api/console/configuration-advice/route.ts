@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { backendEndpoint, sameOrigin, sessionCookie } from "@/lib/backend";
 import { parseAdviceRequest, type AiAdvice } from "@/lib/ai-advice";
 import { QwenAdviceError, requestQwenAdvice } from "@/lib/qwen-advice";
+import { getSubnetAllocation, withValidatedCorrection } from "@/lib/ai-correction";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
     if (new TextEncoder().encode(body).byteLength > 32000) return reply({ error: "Konfigurasi terlalu panjang." }, 413);
     input = parseAdviceRequest(JSON.parse(body));
   } catch { return reply({ error: "Data analisis konfigurasi tidak valid." }, 400); }
+  const correctionRequested = new URL(request.url).searchParams.has("correct");
+  if (correctionRequested && !input.field) return reply({ error: "Pilih field yang ditandai sebelum menggunakan Bantuan AI." }, 400);
   const controller = new AbortController();
   const abort = () => controller.abort();
   request.signal.addEventListener("abort", abort, { once: true });
@@ -101,13 +104,16 @@ export async function POST(request: Request) {
       catch (cause) { if (cause instanceof QwenAdviceError) throw cause; (context.unavailable as string[]).push("vpcs"); }
       if (Array.isArray(context.vpcs) && context.vpcs.length > 100) { context.vpcs = context.vpcs.slice(0, 100); (context.truncated as string[]).push("vpcs"); }
     }
+    if (input.field?.id === "subnet-cidr") {
+      context.subnetAllocation = getSubnetAllocation(input, context);
+    }
     const cacheKey = createHash("sha256").update(`${sessionKey}:${JSON.stringify(input)}:${JSON.stringify(context)}`).digest("hex");
     const cached = cache.get(cacheKey);
-    if (cached && !new URL(request.url).searchParams.has("refresh")) return reply({ advice: cached.advice, source: "qwen" });
+    if (cached && !correctionRequested && !new URL(request.url).searchParams.has("refresh")) return reply({ advice: cached.advice, source: "qwen" });
     const rate = rates.get(sessionKey) ?? { count: 0, expires: now + 60_000 };
     if (rate.count >= 20) return reply({ error: "Terlalu banyak permintaan analisis. Coba lagi sebentar." }, 429);
     rates.set(sessionKey, { ...rate, count: rate.count + 1 });
-    const advice = await requestQwenAdvice(input, context, signal);
+    const advice = withValidatedCorrection(await requestQwenAdvice(input, context, signal, correctionRequested), input, context, correctionRequested);
     if (cache.size >= 100) cache.delete(cache.keys().next().value!);
     cache.set(cacheKey, { advice, expires: Date.now() + 60_000 });
     return reply({ advice, source: "qwen" });

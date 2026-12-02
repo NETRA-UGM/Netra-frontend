@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AiAdvice, AiAdviceField } from "@/lib/ai-advice";
 import type { AssistanceScope } from "@/lib/configuration-guidance";
@@ -13,6 +13,29 @@ export function useAiConfigurationAdvice(field: AiAdviceField | null | undefined
   } });
   const key = `${payload}:${revision}`;
   const [state, setState] = useState<{ key: string; advice: AiAdvice | null; error: string } | null>(null);
+  const correctionRequest = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => { correctionRequest.current?.abort(); }, [payload]);
+  const requestCorrection = useCallback(async () => {
+    correctionRequest.current?.abort();
+    const controller = new AbortController();
+    correctionRequest.current = controller;
+    try {
+      const response = await fetch("/api/console/configuration-advice?correct=1", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: payload,
+        cache: "no-store", signal: controller.signal,
+      });
+      if (response.status === 401) { router.replace("/login"); throw new Error("Silakan login kembali."); }
+      const result = await response.json();
+      if (controller.signal.aborted) return null;
+      if (!response.ok || result.source !== "qwen" || typeof result.advice?.explanation !== "string") throw new Error(result.error || "Koreksi AI belum dapat dimuat. Coba lagi.");
+      return result.advice as AiAdvice;
+    } catch (cause) {
+      if (controller.signal.aborted) return null;
+      throw cause;
+    } finally {
+      if (correctionRequest.current === controller) correctionRequest.current = null;
+    }
+  }, [payload, router]);
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -35,6 +58,7 @@ export function useAiConfigurationAdvice(field: AiAdviceField | null | undefined
     advice: state?.key === key ? state.advice : null,
     error: state?.key === key ? state.error : "",
     loading: state?.key !== key,
+    requestCorrection,
     reload: () => setRevision((previous) => previous + 1),
   };
 }

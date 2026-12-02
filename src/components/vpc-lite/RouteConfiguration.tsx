@@ -56,11 +56,11 @@ export default function RouteConfiguration({ vpc, subnets, tables, hasGateway, u
       </tbody></table></div>
       <form className="network-inline-form" onSubmit={addRoute} noValidate>
         <h3>{editingId ? "Edit Route" : "Add Route"}</h3><div className="network-field-grid">
-          <NetworkField id="route-destination" label="Destination IPv4 CIDR" required error={mutation.fields.destination}>
-            <input id="route-destination" value={destination} placeholder="0.0.0.0/0" disabled={disabled} aria-invalid={!!mutation.fields.destination} aria-describedby={mutation.fields.destination ? "route-destination-error" : undefined} onChange={(event) => { setDestination(event.target.value); mutation.revalidate(routeErrors(event.target.value, target).errors); }} />
+          <NetworkField onApply={(value) => { setDestination(value); mutation.revalidate(routeErrors(value, target).errors, ["destination"]); }} id="route-destination" label="Destination IPv4 CIDR" required error={mutation.fields.destination}>
+            <input id="route-destination" value={destination} placeholder="0.0.0.0/0" disabled={disabled} aria-invalid={!!mutation.fields.destination} aria-describedby={mutation.fields.destination ? "route-destination-error" : undefined} onChange={(event) => { setDestination(event.target.value); mutation.revalidate(routeErrors(event.target.value, target).errors, ["destination"]); }} />
           </NetworkField>
           <NetworkField id="route-target" label="Target" required error={mutation.fields.target}>
-            <NetworkSelect id="route-target" value={target} disabled={disabled} aria-invalid={!!mutation.fields.target} onChange={(event) => { setTarget(event.target.value as "local" | "igw"); mutation.revalidate(routeErrors(destination, event.target.value).errors); }}><option value="local">local</option><option value="igw">igw — Internet Gateway</option></NetworkSelect>
+            <NetworkSelect id="route-target" value={target} disabled={disabled} aria-invalid={!!mutation.fields.target} onChange={(event) => { setTarget(event.target.value as "local" | "igw"); mutation.revalidate(routeErrors(destination, event.target.value).errors, ["target"]); }}><option value="local">local</option><option value="igw">igw — Internet Gateway</option></NetworkSelect>
           </NetworkField>
         </div>
         {!hasGateway && <p className="network-muted">Untuk target igw, <Link className="network-text-link" href={`/VPC-lite/create?step=internet-gateways&vpc=${vpc.id}`}>buat Internet Gateway</Link> pada VPC ini terlebih dahulu.</p>}

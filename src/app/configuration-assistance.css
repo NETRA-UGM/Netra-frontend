@@ -28,4 +28,14 @@
 .configuration-assistance-status { margin-top: 8px; color: #5f6b7a; font-size: 11px; }
 .configuration-help-summary { margin-block: 10px; padding: 10px; border: 1px solid #d5dbdb; border-radius: 4px; font-size: 11px; overflow-wrap: anywhere; }
 .network-help .configuration-feedback { margin-bottom: 12px; }
+.configuration-field-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.configuration-show-advice { padding: 0; border: 0; background: transparent; color: #0972d3; font: 600 11px/1.6 Inter, Arial, sans-serif; cursor: pointer; }
+.configuration-show-advice:hover { text-decoration: underline; }
+.configuration-correction { margin-top: 8px; }
+.configuration-correction .configuration-ai-apply { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 41px; padding: 8px 12px; border: 1px solid #ec7211; border-radius: 4px; background: #ec7211; color: white; font: 600 14px/1.4 Inter, Arial, sans-serif; cursor: pointer; }
+.configuration-correction .configuration-ai-apply:hover:not(:disabled) { background: #c95d08; border-color: #c95d08; }
+.configuration-correction .configuration-ai-apply:disabled { opacity: .55; cursor: default; }
+.configuration-correction button:focus-visible, .configuration-show-advice:focus-visible { outline: 2px solid #0972d3; outline-offset: 3px; }
+.configuration-correction-preview, .configuration-correction-success { margin: 6px 0 0; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.configuration-correction-success { color: #037f0c; }
 @media (max-width: 760px) { .configuration-control .configuration-error-indicator { top: 7px; } }

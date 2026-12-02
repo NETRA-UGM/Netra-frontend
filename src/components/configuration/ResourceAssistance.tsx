@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useConfigurationAssistance } from "./useConfigurationAssistance";
 import { scopeAssistanceIssues, type AssistanceScope } from "@/lib/configuration-guidance";
 
-export type AssistanceField = { id: string; label: string; error?: string; hint?: string; value?: string };
+export type AssistanceField = { id: string; label: string; error?: string; hint?: string; value?: string; disabled?: boolean; onApply?: (value: string, previousValue: string) => boolean };
 type Context = {
   scope: AssistanceScope;
   active: AssistanceField | null;
@@ -33,7 +33,10 @@ export function ResourceAssistanceProvider({ scope, onOpen, visible = false, chi
     onOpen?.();
   }, [key, onOpen]);
   const sync = useCallback((field: AssistanceField) => {
-    setSelection((previous) => previous?.key === key && previous.field.id === field.id && (previous.field.error !== field.error || previous.field.label !== field.label || previous.field.hint !== field.hint || previous.field.value !== field.value) ? { key, field } : previous);
+    setSelection((previous) => {
+      if (previous?.key !== key) return field.error && field.onApply && !field.disabled ? { key, field } : previous;
+      return previous.field.id === field.id && (previous.field.error !== field.error || previous.field.label !== field.label || previous.field.hint !== field.hint || previous.field.value !== field.value || previous.field.disabled !== field.disabled || !!previous.field.onApply !== !!field.onApply) ? { key, field } : previous;
+    });
   }, [key]);
   const forget = useCallback((id: string) => {
     setSelection((previous) => previous?.key === key && previous.field.id === id ? null : previous);
